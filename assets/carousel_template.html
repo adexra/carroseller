@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adexra Carousel — If you stop, it stops</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 40px 20px;
+    font-family: "Manrope", sans-serif;
+  }
+  :root {
+    --primary:      #3362ff;
+    --primary-light:#6b8fff;
+    --primary-dark: #1a3db8;
+    --light-bg:     #f4f4f6;
+    --light-border: #e2e2e6;
+    --dark-bg:      #01020e;
+  }
+  .ig-frame {
+    width: 420px;
+    background: #1a1a2e;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.7);
+  }
+  .ig-header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px;
+    background: #0d0d1a;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .ig-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; flex-shrink: 0;
+  }
+  .ig-avatar img { width: 26px; height: 26px; object-fit: contain; }
+  .ig-handle { font-size: 13px; font-weight: 700; color: #fff; letter-spacing: 0.2px; }
+  .ig-sub { font-size: 11px; color: rgba(255,255,255,0.4); }
+  .ig-more { margin-left: auto; color: rgba(255,255,255,0.4); font-size: 20px; line-height: 1; }
+  .carousel-viewport {
+    width: 420px; aspect-ratio: 4/5;
+    overflow: hidden; position: relative; cursor: grab;
+  }
+  .carousel-viewport:active { cursor: grabbing; }
+  .carousel-track {
+    display: flex; height: 100%;
+    transition: transform 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    will-change: transform;
+  }
+  .slide {
+    width: 420px; height: 100%; flex-shrink: 0;
+    position: relative; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .slide-content {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column; height: 100%;
+  }
+  .bg-light { background: var(--light-bg); }
+  .bg-dark  { background: var(--dark-bg); }
+  .bg-grad  { background: linear-gradient(165deg, var(--primary-dark) 0%, var(--primary) 55%, var(--primary-light) 100%); }
+  .watermark {
+    position: absolute; right: -30px; bottom: -20px;
+    width: 220px; height: 220px; opacity: 0.05; z-index: 1; pointer-events: none;
+  }
+  .watermark img { width: 100%; height: 100%; object-fit: contain; }
+  .tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 14px; }
+  .tag-primary { color: var(--primary); }
+  .tag-light   { color: var(--primary-light); }
+  .tag-white   { color: rgba(255,255,255,0.55); }
+  .logo-lockup { display: flex; align-items: center; gap: 10px; }
+  .logo-circle {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; flex-shrink: 0;
+  }
+  .logo-circle img { width: 26px; height: 26px; object-fit: contain; }
+  .logo-name { font-size: 13px; font-weight: 700; letter-spacing: 0.4px; }
+  .progress-wrap {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    padding: 14px 28px 20px; z-index: 10;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .progress-track { flex: 1; height: 3px; border-radius: 2px; overflow: hidden; }
+  .progress-fill  { height: 100%; border-radius: 2px; }
+  .progress-label { font-size: 11px; font-weight: 500; }
+  .swipe-arrow {
+    position: absolute; right: 0; top: 0; bottom: 0;
+    width: 48px; z-index: 9;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .feature-row {
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 11px 0; border-bottom: 1px solid var(--light-border);
+  }
+  .feature-row:last-child { border-bottom: none; }
+  .feature-icon { font-size: 15px; width: 20px; text-align: center; color: var(--primary); margin-top: 1px; }
+  .feature-label { font-size: 13px; font-weight: 700; color: var(--dark-bg); display: block; }
+  .feature-desc  { font-size: 11px; color: #8a8a9a; display: block; margin-top: 1px; }
+  .feature-row-dark {
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,0.07);
+  }
+  .feature-row-dark:last-child { border-bottom: none; }
+  .feature-icon-dark { font-size: 15px; width: 20px; text-align: center; color: var(--primary-light); margin-top: 1px; }
+  .feature-label-dark { font-size: 13px; font-weight: 700; color: #fff; display: block; }
+  .feature-desc-dark  { font-size: 11px; color: rgba(255,255,255,0.38); display: block; margin-top: 1px; }
+  .step-row {
+    display: flex; align-items: flex-start; gap: 16px;
+    padding: 12px 0; border-bottom: 1px solid var(--light-border);
+  }
+  .step-row:last-child { border-bottom: none; }
+  .step-num { font-size: 24px; font-weight: 300; color: var(--primary); min-width: 32px; line-height: 1.1; }
+  .step-title { font-size: 13px; font-weight: 700; color: var(--dark-bg); display: block; }
+  .step-desc  { font-size: 11px; color: #8a8a9a; display: block; margin-top: 2px; }
+  .pills-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .pill-strike {
+    font-size: 11px; padding: 5px 12px;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px; color: #5a5a7a; text-decoration: line-through;
+  }
+  .cta-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 13px 30px; background: var(--light-bg);
+    color: var(--primary-dark);
+    font-family: "Manrope", sans-serif; font-weight: 700; font-size: 14px; border-radius: 28px;
+  }
+  .quote-box {
+    padding: 16px; background: rgba(0,0,0,0.18);
+    border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);
+  }
+  .ig-dots {
+    display: flex; align-items: center; justify-content: center;
+    gap: 6px; padding: 10px 0 6px; background: #0d0d1a;
+  }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    transition: background 0.3s, transform 0.3s;
+  }
+  .dot.active { background: var(--primary); transform: scale(1.15); }
+  .ig-actions {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 16px 4px; background: #0d0d1a;
+  }
+  .ig-actions svg { opacity: 0.7; }
+  .ig-bookmark { margin-left: auto; }
+  .ig-caption { padding: 8px 16px 16px; background: #0d0d1a; }
+  .ig-caption-text { font-size: 12px; color: rgba(255,255,255,0.65); line-height: 1.5; }
+  .ig-caption-text strong { color: #fff; }
+  .ig-time { font-size: 10px; color: rgba(255,255,255,0.3); margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<div class="ig-frame">
+
+  <!-- HEADER -->
+  <div class="ig-header">
+    <div class="ig-avatar">
+      <img src="LOGO_SRC" alt="Adexra">
+    </div>
+    <div>
+      <div class="ig-handle">adexra.advertising</div>
+      <div class="ig-sub">L. Varela | Adexra</div>
+    </div>
+    <div class="ig-more">&#xB7;&#xB7;&#xB7;</div>
+  </div>
+
+  <!-- CAROUSEL VIEWPORT -->
+  <div class="carousel-viewport" id="cv">
+    <div class="carousel-track" id="track">
+
+      <!-- SLIDE 1 — HERO -->
+      <div class="slide bg-light">
+        <div class="watermark"><img src="LOGO_SRC" alt=""></div>
+        <div class="slide-content" style="padding: 36px 36px 60px; justify-content: space-between;">
+          <div class="logo-lockup">
+            <div class="logo-circle"><img src="LOGO_SRC" alt="A"></div>
+            <span class="logo-name" style="color: var(--dark-bg);">L. Varela | Adexra</span>
+          </div>
+          <div>
+            <span class="tag tag-primary">Automation</span>
+            <h1 style="font-size:34px;font-weight:800;color:var(--dark-bg);line-height:1.08;letter-spacing:-0.5px;margin-bottom:16px;">
+              If you stop,<br>it stops.
+            </h1>
+            <p style="font-size:14px;color:#5a5a7a;line-height:1.55;max-width:280px;">
+              That's not a business.<br>That's a job with extra steps.
+            </p>
+          </div>
+          <div></div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track" style="background:rgba(0,0,0,0.08);">
+            <div class="progress-fill" style="width:14.3%;background:var(--primary);"></div>
+          </div>
+          <span class="progress-label" style="color:rgba(0,0,0,0.3);">1/7</span>
+        </div>
+        <div class="swipe-arrow" style="background:linear-gradient(to right,transparent,rgba(0,0,0,0.06));">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M9 6l6 6-6 6" stroke="rgba(0,0,0,0.25)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- SLIDE 2 — PROBLEM -->
+      <div class="slide bg-dark">
+        <div class="slide-content" style="padding: 36px 36px 60px; justify-content: flex-end;">
+          <span class="tag tag-light">The Problem</span>
+          <h2 style="font-size:30px;font-weight:800;color:#fff;line-height:1.1;letter-spacing:-0.4px;margin-bottom:16px;">
+            You're the<br>bottleneck.
+          </h2>
+          <p style="font-size:14px;color:rgba(255,255,255,0.55);line-height:1.55;margin-bottom:16px;">
+            If leads only come in when you're working — chasing, following up, closing manually — you haven't built a system.
+          </p>
+          <p style="font-size:14px;color:rgba(255,255,255,0.55);line-height:1.55;margin-bottom:16px;">
+            You've built a job.
+          </p>
+          <div class="pills-row">
+            <span class="pill-strike">manual follow-up</span>
+            <span class="pill-strike">spreadsheet CRM</span>
+            <span class="pill-strike">WhatsApp leads</span>
+            <span class="pill-strike">word of mouth</span>
+            <span class="pill-strike">guessing</span>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track" style="background:rgba(255,255,255,0.12);">
+            <div class="progress-fill" style="width:28.6%;background:#fff;"></div>
+          </div>
+          <span class="progress-label" style="color:rgba(255,255,255,0.4);">2/7</span>
+        </div>
+        <div class="swipe-arrow" style="background:linear-gradient(to right,transparent,rgba(255,255,255,0.08));">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M9 6l6 6-6 6" stroke="rgba(255,255,255,0.35)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- SLIDE 3 — SOLUTION -->
+      <div class="slide bg-grad">
+        <div class="watermark"><img src="LOGO_SRC" alt=""></div>
+        <div class="slide-content" style="padding: 36px 36px 60px; justify-content: flex-end;">
+          <span class="tag tag-white">The Fix</span>
+          <h2 style="font-size:30px;font-weight:800;color:#fff;line-height:1.1;letter-spacing:-0.4px;margin-bottom:16px;">
+            Build a system.<br>Not a hustle.
+          </h2>
+          <p style="font-size:14px;color:rgba(255,255,255,0.75);line-height:1.55;margin-bottom:20px;">
+            A real system captures leads, qualifies them, follows up, and nurtures — without you being online.
+          </p>
+          <div class="quote-box">
+            <p style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:rgba(255,255,255,0.4);text-transform:uppercase;margin-bottom:6px;">The standard</p>
+            <p style="font-size:14px;color:#fff;font-weight:600;line-height:1.45;">"More tools won't fix this.<br>A better system will."</p>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track" style="background:rgba(255,255,255,0.15);">
+            <div class="progress-fill" style="width:42.8%;background:#fff;"></div>
+          </div>
+          <span class="progress-label" style="color:rgba(255,255,255,0.45);">3/7</span>
+        </div>
+        <div class="swipe-arrow" style="background:linear-gradient(to right,transparent,rgba(255,255,255,0.1));">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M9 6l6 6-6 6" stroke="rgba(255,255,255,0.4)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- SLIDE 4 — FEATURES -->
+      <div class="slide bg-light">
+        <div class="slide-content" style="padding: 36px 36px 60px; justify-content: flex-end;">
+          <span class="tag tag-primary">What It Includes</span>
+          <h2 style="font-size:28px;font-weight:800;color:var(--dark-bg);line-height:1.1;letter-spacing:-0.4px;margin-bottom:20px;">
+            A complete<br>revenue system.
+          </h2>
+          <div>
+            <div class="feature-row">
+              <span class="feature-icon">&#9654;</span>
+              <div>
+                <span class="feature-label">Landing page that converts</span>
+                <span class="feature-desc">One offer, one goal, one action. Built to close.</span>
+              </div>
+            </div>
+            <div class="feature-row">
+              <span class="feature-icon">&#9654;</span>
+              <div>
+                <span class="feature-label">Automated lead capture</span>
+                <span class="feature-desc">Leads flow in and get tagged, segmented, routed.</span>
+              </div>
+            </div>
+            <div class="feature-row">
+              <span class="feature-icon">&#9654;</span>
+              <div>
+                <span class="feature-label">Follow-up sequences</span>
+                <span class="feature-desc">Email + SMS that run while you sleep.</span>
+              </div>
+            </div>
+            <div class="feature-row">
+              <span class="feature-icon">&#9654;</span>
+              <div>
+                <span class="feature-label">Tracking and data</span>
+                <span class="feature-desc">You know exactly where every sale came from.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track" style="background:rgba(0,0,0,0.08);">
+            <div class="progress-fill" style="width:57.1%;background:var(--primary);"></div>
+          </div>
+          <span class="progress-label" style="color:rgba(0,0,0,0.3);">4/7</span>
+        </div>
+        <div class="swipe-arrow" style="background:linear-gradient(to right,transparent,rgba(0,0,0,0.06));">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M9 6l6 6-6 6" stroke="rgba(0,0,0,0.25)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- SLIDE 5 — DETAILS -->
+      <div class="slide bg-dark">
+        <div class="slide-content" style="padding: 36px 36px 60px; justify-content: flex-end;">
+          <span class="tag tag-light">What You're Doing Manually</span>
+          <h2 style="font-size:28px;font-weight:800;color:#fff;line-height:1.1;letter-spacing:-0.4px;margin-bottom:20px;">
+            These should<br>be automated.
+          </h2>
+          <div>
+            <div class="feature-row-dark">
+              <span class="feature-icon-dark">&#8594;</span>
+              <div>
+                <span class="feature-label-dark">Following up with every lead</span>
+                <span class="feature-desc-dark">A sequence handles this. Automatically.</span>
+              </div>
+            </div>
+            <div class="feature-row-dark">
+              <span class="feature-icon-dark">&#8594;</span>
+              <div>
+                <span class="feature-label-dark">Qualifying prospects by hand</span>
+                <span class="feature-desc-dark">Forms and logic filter this before you see them.</span>
+              </div>
+            </div>
+            <div class="feature-row-dark">
+              <span class="feature-icon-dark">&#8594;</span>
+              <div>
+                <span class="feature-label-dark">Booking calls via DM</span>
+                <span class="feature-desc-dark">A calendar link + automation does it in seconds.</span>
+              </div>
+            </div>
+            <div class="feature-row-dark">
+              <span class="feature-icon-dark">&#8594;</span>
+              <div>
+                <span class="feature-label-dark">Guessing what's working</span>
+                <span class="feature-desc-dark">Tracking tells you. No guesswork.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track" style="background:rgba(255,255,255,0.12);">
+            <div class="progress-fill" style="width:71.4%;background:#fff;"></div>
+          </div>
+          <span class="progress-label" style="color:rgba(255,255,255,0.4);">5/7</span>
+        </div>
+        <div class="swipe-arrow" style="background:linear-gradient(to right,transparent,rgba(255,255,255,0.08));">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M9 6l6 6-6 6" stroke="rgba(255,255,255,0.35)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- SLIDE 6 — HOW-TO -->
+      <div class="slide bg-light">
+        <div class="slide-content" style="padding: 36px 36px 60px; justify-content: flex-end;">
+          <span class="tag tag-primary">How It Works</span>
+          <h2 style="font-size:28px;font-weight:800;color:var(--dark-bg);line-height:1.1;letter-spacing:-0.4px;margin-bottom:20px;">
+            3 steps to remove<br>yourself from it.
+          </h2>
+          <div>
+            <div class="step-row">
+              <span class="step-num">01</span>
+              <div>
+                <span class="step-title">Map every manual step in your pipeline</span>
+                <span class="step-desc">Lead capture, follow-up, qualification, booking — list them all.</span>
+              </div>
+            </div>
+            <div class="step-row">
+              <span class="step-num">02</span>
+              <div>
+                <span class="step-title">Replace each one with a system</span>
+                <span class="step-desc">Forms, sequences, automations, and a calendar link.</span>
+              </div>
+            </div>
+            <div class="step-row">
+              <span class="step-num">03</span>
+              <div>
+                <span class="step-title">Track everything from day one</span>
+                <span class="step-desc">No data means no decisions. Connect your sources and monitor.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track" style="background:rgba(0,0,0,0.08);">
+            <div class="progress-fill" style="width:85.7%;background:var(--primary);"></div>
+          </div>
+          <span class="progress-label" style="color:rgba(0,0,0,0.3);">6/7</span>
+        </div>
+        <div class="swipe-arrow" style="background:linear-gradient(to right,transparent,rgba(0,0,0,0.06));">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M9 6l6 6-6 6" stroke="rgba(0,0,0,0.25)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- SLIDE 7 — CTA -->
+      <div class="slide bg-grad">
+        <div class="watermark"><img src="LOGO_SRC" alt=""></div>
+        <div class="slide-content" style="padding: 36px 36px 60px; justify-content: center; align-items: flex-start;">
+          <div class="logo-lockup" style="margin-bottom: 32px;">
+            <div class="logo-circle"><img src="LOGO_SRC" alt="A"></div>
+            <span class="logo-name" style="color:#fff;">L. Varela | Adexra</span>
+          </div>
+          <span class="tag tag-white">Ready to fix it?</span>
+          <h2 style="font-size:32px;font-weight:800;color:#fff;line-height:1.08;letter-spacing:-0.5px;margin-bottom:16px;">
+            Build once.<br>Let it run.
+          </h2>
+          <p style="font-size:14px;color:rgba(255,255,255,0.7);line-height:1.55;margin-bottom:28px;max-width:280px;">
+            DM me <strong style="color:#fff;">SYSTEM</strong> and I'll break down exactly where your pipeline is breaking.
+          </p>
+          <div class="cta-btn">DM me SYSTEM &#8594;</div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track" style="background:rgba(255,255,255,0.15);">
+            <div class="progress-fill" style="width:100%;background:#fff;"></div>
+          </div>
+          <span class="progress-label" style="color:rgba(255,255,255,0.45);">7/7</span>
+        </div>
+        <!-- No swipe arrow on last slide -->
+      </div>
+
+    </div><!-- /track -->
+  </div><!-- /viewport -->
+
+  <!-- DOTS -->
+  <div class="ig-dots" id="dots">
+    <div class="dot active"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="ig-actions">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M22 2L11 13" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 2L15 22l-4-9-9-4 20-7z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg class="ig-bookmark" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+
+  <!-- CAPTION -->
+  <div class="ig-caption">
+    <p class="ig-caption-text"><strong>adexra.advertising</strong> If your business stops when you stop — you don't have a system. Here's how to fix the pipeline.</p>
+    <p class="ig-time">2 HOURS AGO</p>
+  </div>
+
+</div><!-- /ig-frame -->
+
+<script>
+  const track = document.getElementById("track");
+  const cv    = document.getElementById("cv");
+  const dots  = document.querySelectorAll(".dot");
+  const TOTAL = 7;
+  let current = 0, startX = 0, isDragging = false, dragOffset = 0;
+
+  function goTo(idx) {
+    current = Math.max(0, Math.min(TOTAL - 1, idx));
+    track.style.transition = "transform 0.35s cubic-bezier(0.25,0.46,0.45,0.94)";
+    track.style.transform = "translateX(" + (-current * 420) + "px)";
+    dots.forEach((d,i) => d.classList.toggle("active", i === current));
+  }
+
+  cv.addEventListener("mousedown", e => { isDragging = true; startX = e.clientX; track.style.transition = "none"; });
+  cv.addEventListener("mousemove", e => {
+    if (!isDragging) return;
+    dragOffset = e.clientX - startX;
+    track.style.transform = "translateX(" + (-current * 420 + dragOffset) + "px)";
+  });
+  cv.addEventListener("mouseup", () => {
+    if (!isDragging) return;
+    isDragging = false;
+    if (dragOffset < -60) goTo(current + 1);
+    else if (dragOffset > 60) goTo(current - 1);
+    else goTo(current);
+    dragOffset = 0;
+  });
+  cv.addEventListener("mouseleave", () => {
+    if (isDragging) { isDragging = false; goTo(current); dragOffset = 0; }
+  });
+  cv.addEventListener("touchstart", e => { startX = e.touches[0].clientX; track.style.transition = "none"; }, {passive:true});
+  cv.addEventListener("touchmove", e => {
+    dragOffset = e.touches[0].clientX - startX;
+    track.style.transform = "translateX(" + (-current * 420 + dragOffset) + "px)";
+  }, {passive:true});
+  cv.addEventListener("touchend", () => {
+    if (dragOffset < -60) goTo(current + 1);
+    else if (dragOffset > 60) goTo(current - 1);
+    else goTo(current);
+    dragOffset = 0;
+  });
+</script>
+</body>
+</html>
