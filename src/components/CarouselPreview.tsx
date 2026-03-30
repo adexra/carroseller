@@ -147,10 +147,28 @@ function GridTexture() {
 }
 
 // ── Canvas decorations per slide type ─────────────────────────
-function SlideCanvas({ type }: { type: string }) {
+function SlideCanvas({ type, stat }: { type: string; stat?: string | null }) {
   if (type === 'hero') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', width: 400, height: 400, borderRadius: '50%', background: 'rgba(79,107,255,0.11)', top: -120, right: -140, filter: 'blur(80px)', animation: 'breathe 10s ease-in-out infinite' }} />
+      {stat && (
+        <div style={{
+          position: 'absolute',
+          right: -12,
+          bottom: 60,
+          fontFamily: 'var(--font-unbounded), Unbounded, sans-serif',
+          fontWeight: 900,
+          fontSize: 260,
+          lineHeight: 1,
+          color: 'rgba(255,255,255,0.032)',
+          letterSpacing: -16,
+          userSelect: 'none',
+          pointerEvents: 'none',
+          zIndex: 0,
+        }}>
+          {stat}
+        </div>
+      )}
       <GridTexture />
     </div>
   )
@@ -287,7 +305,7 @@ function SlideContent({ slide, total, heroBg, animKey, heroBgLuminosity = 0.3 }:
       })()}
 
       {/* Decorative canvas */}
-      <SlideCanvas type={slide.type} />
+      <SlideCanvas type={slide.type} stat={heroStat} />
 
       {/* ── HERO ─────────────────────────────────────────────── */}
       {slide.type === 'hero' && (
@@ -305,31 +323,39 @@ function SlideContent({ slide, total, heroBg, animKey, heroBgLuminosity = 0.3 }:
             <span style={{ fontSize: 11, fontFamily: FONT_GROTESK, fontWeight: 400, color: 'rgba(255,255,255,0.38)', letterSpacing: 0.2 }}>L. Varela | Adexra</span>
           </div>
 
-          {/* Content — bottom anchored */}
+          {/* Content — bottom anchored, clean 4-level hierarchy */}
           <div key={animKey} className="slide-animate" style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: '100%', padding: '32px 32px 60px' }}>
+            {/* Level 1 — micro tag */}
             <Tag text={slide.tag} type={slide.type} />
-            {heroStat && (
-              <div style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 80, fontFamily: FONT_UNBOUNDED, fontWeight: 900, color: '#fff', lineHeight: 0.92, letterSpacing: '-3px' }}>
-                  {heroStat}
-                </div>
-                {heroStatLabel && (
-                  <div style={{ fontSize: 11, fontFamily: FONT_GROTESK, fontWeight: 400, color: 'rgba(255,255,255,0.45)', marginTop: 6, letterSpacing: '0.2px' }}>
-                    {heroStatLabel}
-                  </div>
-                )}
+
+            {/* Level 2 — stat label (tiny, contextual, explains the bg number) */}
+            {heroStat && heroStatLabel && (
+              <div style={{
+                fontSize: 10,
+                fontFamily: FONT_GROTESK,
+                fontWeight: 400,
+                color: 'rgba(255,255,255,0.28)',
+                letterSpacing: '2px',
+                textTransform: 'uppercase',
+                marginBottom: 6,
+              }}>
+                {heroStatLabel}
               </div>
             )}
-            <div style={{ width: 32, height: 1, background: 'rgba(255,255,255,0.15)', marginBottom: 12 }} />
-            <h2 style={{ fontSize: 24, fontFamily: FONT_UNBOUNDED, fontWeight: 700, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.5px', marginBottom: 10, whiteSpace: 'pre-line' }}>
-              {heroRest}
+
+            {/* Level 3 — headline (dominant) */}
+            <h2 style={{ fontSize: 28, fontFamily: FONT_UNBOUNDED, fontWeight: 700, color: '#fff', lineHeight: 1.1, letterSpacing: '-0.5px', marginBottom: 10, whiteSpace: 'pre-line' }}>
+              {slide.heading}
             </h2>
+
+            {/* Level 4 — body */}
             {slide.body && (
               <p style={{ fontSize: 13, fontFamily: FONT_GROTESK, fontWeight: 300, color: 'rgba(255,255,255,0.42)', lineHeight: 1.65, marginBottom: 20, maxWidth: 300 }}>
                 {slide.body}
               </p>
             )}
-            {/* Single signal pill */}
+
+            {/* Signal pill */}
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, ...glass, padding: '8px 14px', borderRadius: 20, alignSelf: 'flex-start' }}>
               <div style={{ width: 6, height: 6, borderRadius: '50%', background: GREEN, boxShadow: `0 0 6px ${GREEN}` }} />
               <span style={{ fontSize: 11, fontFamily: FONT_GROTESK, color: 'rgba(255,255,255,0.65)' }}>
