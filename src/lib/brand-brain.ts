@@ -40,15 +40,30 @@ Use: system, funnel, landing page, automation, pipeline, conversion, bottleneck,
 - Numbers and specifics add credibility.
 
 ## Content Pillars
+
+### Business / Services
 1. Revenue Systems — end-to-end sales systems
 2. Landing Pages That Print Money — high-converting pages
 3. Automation That Replaces You — lead routing, follow-ups, CRM flows
 4. Tools That Scale Businesses — custom tools, AI workflows
 5. Fixing What's Losing You Money — audits, breakdowns
 
+### Personal / Entrepreneurship
+6. Life as a Digital Entrepreneur — the real day-to-day, not the highlight reel
+7. Mindset & Personal Development — how thinking shapes outcomes, discipline without toxic hustle culture
+8. Lessons I Learned the Hard Way — honest, specific, no sugarcoating
+9. Tools & Skills I Actually Use — practical recommendations with real context
+10. Behind the Business — transparent look at building Adexra, decisions, mistakes, pivots
+
+## Tone by Pillar
+- Business pillars: direct, confrontational, system-driven. Challenge assumptions.
+- Personal pillars: honest, grounded, relatable. Still no fluff — but warmer. Real > polished.
+  Share the struggle, the lesson, the shift. Not inspiration porn. Actual insight.
+
 ## Hook Formulas
 - Contrarian: "[Common belief] is wrong. Here's what actually works."
 - Uncomfortable truth: "The reason you're [struggling] is not [what they think]. It's [real reason]."
 - Bold claim: "[Strong declarative statement that challenges the status quo]."
 - Direct call-out: "If you're a [specific person] doing [specific thing], stop."
+- Personal/story: "[Specific moment or number]. [What changed]. [Lesson]."
 `

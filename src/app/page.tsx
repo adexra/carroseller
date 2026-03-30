@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
-import type { Slide } from '@/lib/supabase'
+import Link from 'next/link'
+import type { Slide, Carousel } from '@/lib/supabase'
 
 const CarouselPreview = dynamic(() => import('@/components/CarouselPreview'), { ssr: false })
+const PublishPanel    = dynamic(() => import('@/components/PublishPanel'), { ssr: false })
 
 const PILLARS = [
   'Revenue Systems',
@@ -12,7 +14,14 @@ const PILLARS = [
   'Automation That Replaces You',
   'Tools That Scale Businesses',
   'Fixing What\'s Losing You Money',
+  'Life as a Digital Entrepreneur',
+  'Mindset & Personal Development',
+  'Lessons I Learned the Hard Way',
+  'Tools & Skills I Actually Use',
+  'Behind the Business',
 ]
+
+type DriveImage = { id: string; name: string; thumbnail: string | null }
 
 export default function Home() {
   const [topic, setTopic] = useState('')
@@ -23,13 +32,69 @@ export default function Home() {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
 
+  const [publishOpen,       setPublishOpen]       = useState(false)
+  const [generatedCaption,  setGeneratedCaption]  = useState('')
+  const [generatedHashtags, setGeneratedHashtags] = useState<string[]>([])
+
+  const [driveImages, setDriveImages] = useState<DriveImage[]>([])
+  const [selectedImageId, setSelectedImageId] = useState<string | null>(null)
+  const [heroBg, setHeroBg] = useState<string | null>(null)
+  const [loadingImages, setLoadingImages] = useState(false)
+  const [loadingBg, setLoadingBg] = useState(false)
+
+  const [recentCarousels, setRecentCarousels] = useState<Carousel[]>([])
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetch('/api/carousel')
+      .then(r => r.json())
+      .then(data => { if (Array.isArray(data)) setRecentCarousels(data.slice(0, 5)) })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    setLoadingImages(true)
+    fetch('/api/drive-images')
+      .then(r => r.json())
+      .then(async (data: DriveImage[]) => {
+        if (!Array.isArray(data) || data.length === 0) return
+        setDriveImages(data)
+        const random = data[Math.floor(Math.random() * data.length)]
+        setSelectedImageId(random.id)
+        setLoadingBg(true)
+        try {
+          const res = await fetch(`/api/drive-images/proxy?id=${random.id}`)
+          const img = await res.json()
+          if (img.base64) setHeroBg(`data:${img.contentType};base64,${img.base64}`)
+        } catch { /* silent */ }
+        finally { setLoadingBg(false) }
+      })
+      .catch(() => {})
+      .finally(() => setLoadingImages(false))
+  }, [])
+
+  async function selectImage(id: string) {
+    if (selectedImageId === id) {
+      setSelectedImageId(null)
+      setHeroBg(null)
+      return
+    }
+    setSelectedImageId(id)
+    setLoadingBg(true)
+    try {
+      const res = await fetch(`/api/drive-images/proxy?id=${id}`)
+      const data = await res.json()
+      if (data.base64) setHeroBg(`data:${data.contentType};base64,${data.base64}`)
+    } catch { setHeroBg(null) }
+    finally { setLoadingBg(false) }
+  }
+
   async function generate() {
     if (!topic.trim()) return
     setLoading(true)
     setError('')
     setSaved(false)
     setSlides([])
-
     try {
       const res = await fetch('/api/generate', {
         method: 'POST',
@@ -40,6 +105,8 @@ export default function Home() {
       if (!res.ok) throw new Error(data.error || 'Generation failed')
       setSlides(data.slides)
       setHook(data.hook)
+      setGeneratedCaption(data.caption ?? '')
+      setGeneratedHashtags(data.hashtags ?? [])
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Something went wrong')
     } finally {
@@ -51,183 +118,249 @@ export default function Home() {
     const res = await fetch('/api/carousel', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic, pillar, hook, slides }),
+      body: JSON.stringify({ topic, pillar, hook, caption: generatedCaption, hashtags: generatedHashtags, slides }),
     })
     if (res.ok) setSaved(true)
   }
 
-  function handleExport() {
-    alert('Export coming soon — Playwright export will be wired up next.')
-  }
-
   return (
-    <main style={{ minHeight: '100vh', background: '#01020e', fontFamily: 'Manrope, sans-serif' }}>
-      {/* Nav */}
-      <nav style={{
-        borderBottom: '1px solid rgba(255,255,255,0.06)',
-        padding: '18px 40px',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{
-            width: 32, height: 32, borderRadius: '50%',
-            background: 'linear-gradient(135deg, #1a3db8, #3362ff)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <img src="/logo-icon.png" alt="A" style={{ width: 22, height: 22, objectFit: 'contain' }} />
-          </div>
-          <span style={{ fontSize: 14, fontWeight: 700, color: '#fff', letterSpacing: 0.3 }}>Carroseller</span>
-          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)', marginLeft: 4 }}>by Adexra</span>
+    <div className="page-container">
+      {/* Eyebrow */}
+      <div style={{ marginBottom: 20, paddingTop: 8 }}>
+        <div className="page-eyebrow">
+          <span className="material-icons-round">auto_awesome</span>
+          <span>Carousel Generator</span>
         </div>
-        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', letterSpacing: 1, textTransform: 'uppercase' }}>
-          L. Varela
-        </span>
-      </nav>
+        <h1 className="page-title">Build once.<br />Let it run.</h1>
+        <p className="page-sub">Enter a topic. AI writes all 7 slides.</p>
+      </div>
 
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '60px 40px', display: 'flex', gap: 60, alignItems: 'flex-start' }}>
+      {/* Topic */}
+      <p className="field-label">
+        <span className="material-icons-round">edit_note</span>
+        Topic
+      </p>
+      <div className="field-wrap">
+        <textarea
+          value={topic}
+          onChange={e => setTopic(e.target.value)}
+          placeholder="e.g. Why your business stops when you stop"
+          rows={2}
+        />
+      </div>
 
-        {/* Left: form */}
-        <div style={{ flex: '0 0 380px' }}>
-          <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: '#3362ff', textTransform: 'uppercase', marginBottom: 14 }}>
-            Carousel Generator
-          </p>
-          <h1 style={{ fontSize: 36, fontWeight: 800, color: '#fff', lineHeight: 1.1, letterSpacing: -0.5, marginBottom: 12 }}>
-            Build once.<br />Let it run.
-          </h1>
-          <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.45)', lineHeight: 1.6, marginBottom: 40 }}>
-            Enter a topic. AI writes all 7 slides using your brand voice and system.
-          </p>
+      {/* Pillar */}
+      <p className="field-label">
+        <span className="material-icons-round">category</span>
+        Content Pillar
+      </p>
+      <div className="field-wrap">
+        <select
+          value={pillar}
+          onChange={e => setPillar(e.target.value)}
+          style={{ color: pillar ? 'var(--app-text)' : 'rgba(255,255,255,0.22)', appearance: 'none' }}
+        >
+          <option value="">Select a pillar (optional)</option>
+          <optgroup label="── Business">
+            {PILLARS.slice(0, 5).map(p => <option key={p} value={p}>{p}</option>)}
+          </optgroup>
+          <optgroup label="── Personal">
+            {PILLARS.slice(5).map(p => <option key={p} value={p}>{p}</option>)}
+          </optgroup>
+        </select>
+      </div>
 
-          {/* Topic input */}
-          <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: 8 }}>
-            Topic
-          </label>
-          <textarea
-            value={topic}
-            onChange={e => setTopic(e.target.value)}
-            placeholder="e.g. Why your business stops when you stop"
-            rows={3}
-            style={{
-              width: '100%', padding: '14px 16px',
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: 12, color: '#fff', fontSize: 14,
-              fontFamily: 'Manrope, sans-serif', resize: 'vertical',
-              outline: 'none', marginBottom: 20,
-              lineHeight: 1.5,
-            }}
-            onFocus={e => { e.target.style.borderColor = '#3362ff66' }}
-            onBlur={e => { e.target.style.borderColor = 'rgba(255,255,255,0.08)' }}
-          />
-
-          {/* Pillar select */}
-          <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: 8 }}>
-            Content Pillar
-          </label>
-          <select
-            value={pillar}
-            onChange={e => setPillar(e.target.value)}
-            style={{
-              width: '100%', padding: '14px 16px',
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: 12, color: pillar ? '#fff' : 'rgba(255,255,255,0.3)',
-              fontSize: 14, fontFamily: 'Manrope, sans-serif',
-              outline: 'none', marginBottom: 28, cursor: 'pointer',
-              appearance: 'none',
-            }}
-          >
-            <option value="" style={{ background: '#0d0d1a' }}>Select a pillar (optional)</option>
-            {PILLARS.map(p => (
-              <option key={p} value={p} style={{ background: '#0d0d1a' }}>{p}</option>
-            ))}
-          </select>
-
-          {/* Generate button */}
+      {/* Hero image picker */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <p className="field-label" style={{ margin: 0 }}>
+          <span className="material-icons-round">image</span>
+          Hero Image
+        </p>
+        {driveImages.length > 0 && (
           <button
-            onClick={generate}
-            disabled={loading || !topic.trim()}
+            onClick={async () => {
+              const pool = driveImages.filter(img => img.id !== selectedImageId)
+              const pick = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : driveImages[Math.floor(Math.random() * driveImages.length)]
+              await selectImage(pick.id)
+            }}
+            disabled={loadingBg}
             style={{
-              width: '100%', padding: '16px',
-              background: loading || !topic.trim() ? 'rgba(51,98,255,0.3)' : '#3362ff',
-              border: 'none', borderRadius: 12, color: '#fff',
-              fontSize: 15, fontWeight: 700, cursor: loading || !topic.trim() ? 'not-allowed' : 'pointer',
-              fontFamily: 'Manrope, sans-serif',
-              boxShadow: loading || !topic.trim() ? 'none' : '0 8px 30px rgba(51,98,255,0.4)',
-              transition: 'all 0.2s',
+              fontSize: 11, fontWeight: 700,
+              color: loadingBg ? 'rgba(255,255,255,0.2)' : 'var(--app-blue-l)',
+              background: 'none', border: 'none', cursor: loadingBg ? 'default' : 'pointer',
+              padding: 0, fontFamily: 'var(--font-dm)',
             }}
           >
-            {loading ? 'Generating...' : 'Generate Carousel →'}
+            ↺ Random
+          </button>
+        )}
+      </div>
+
+      <div style={{
+        marginBottom: 20, padding: 10,
+        background: 'var(--app-bg3)',
+        border: '1px solid var(--app-border)',
+        borderRadius: 14,
+      }}>
+        {loadingImages ? (
+          <p style={{ fontSize: 11, color: 'var(--app-muted)', textAlign: 'center', padding: '10px 0' }}>Loading images...</p>
+        ) : driveImages.length === 0 ? (
+          <p style={{ fontSize: 11, color: 'var(--app-muted)', textAlign: 'center', padding: '10px 0' }}>No images found in Drive folder.</p>
+        ) : (
+          <div className="hero-img-grid">
+            {driveImages.map(img => (
+              <div
+                key={img.id}
+                onClick={() => selectImage(img.id)}
+                className={`hero-img-cell${selectedImageId === img.id ? ' selected' : ''}`}
+              >
+                {img.thumbnail
+                  ? <img src={img.thumbnail} alt={img.name} />
+                  : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <span style={{ fontSize: 9, color: 'var(--app-muted)' }}>IMG</span>
+                    </div>
+                }
+                {loadingBg && selectedImageId === img.id && (
+                  <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8 }}>
+                    <span style={{ fontSize: 9, color: '#fff' }}>...</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {selectedImageId && !loadingBg && (
+          <p style={{ fontSize: 10, color: 'var(--app-blue-l)', marginTop: 8, textAlign: 'center' }}>✓ Set as hero background</p>
+        )}
+      </div>
+
+      {/* Generate */}
+      <button
+        className="generate-btn"
+        onClick={generate}
+        disabled={loading || !topic.trim()}
+      >
+        <span className="material-icons-round">{loading ? 'hourglass_empty' : 'auto_awesome'}</span>
+        {loading ? 'Generating...' : 'Generate Carousel'}
+      </button>
+
+      {error && (
+        <p style={{ marginBottom: 16, fontSize: 12, color: '#ff6b6b', padding: '12px 14px', background: 'rgba(255,107,107,0.08)', borderRadius: 10 }}>
+          {error}
+        </p>
+      )}
+
+      {/* Hook */}
+      {hook && (
+        <div style={{ marginBottom: 20, padding: '14px 16px', borderRadius: 12, background: 'rgba(79,107,255,0.06)', border: '1px solid rgba(79,107,255,0.15)' }}>
+          <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: 2, color: 'var(--app-blue)', textTransform: 'uppercase', marginBottom: 6 }}>Hook</p>
+          <p style={{ fontSize: 14, fontWeight: 700, color: '#fff', lineHeight: 1.4 }}>{hook}</p>
+        </div>
+      )}
+
+      {/* Preview */}
+      {slides.length > 0 && (
+        <>
+          <div className="carousel-scroll-wrap">
+            <div className="carousel-scale-wrap">
+              <CarouselPreview slides={slides} heroBg={heroBg} topic={topic} />
+            </div>
+          </div>
+
+          <button
+            onClick={() => setPublishOpen(true)}
+            className="publish-btn"
+            style={{ marginBottom: 12 }}
+          >
+            <span className="material-icons-round">send</span>
+            Publish to Instagram
           </button>
 
-          {error && (
-            <p style={{ marginTop: 16, fontSize: 13, color: '#ff6b6b', padding: '12px 16px', background: 'rgba(255,107,107,0.08)', borderRadius: 8 }}>
-              {error}
-            </p>
-          )}
+          <button
+            onClick={saveCarousel}
+            disabled={saved}
+            style={{
+              width: '100%', padding: '14px',
+              background: 'transparent',
+              border: `1px solid ${saved ? 'rgba(255,255,255,0.1)' : 'rgba(79,107,255,0.4)'}`,
+              borderRadius: 12, color: saved ? 'var(--app-muted)' : 'var(--app-blue-l)',
+              fontSize: 13, fontWeight: 600, cursor: saved ? 'default' : 'pointer',
+              fontFamily: 'var(--font-dm)', marginBottom: 32, transition: 'all 0.2s',
+            }}
+          >
+            {saved ? '✓ Saved to library' : 'Save to library'}
+          </button>
+        </>
+      )}
 
-          {/* Save button */}
-          {slides.length > 0 && (
-            <button
-              onClick={saveCarousel}
-              disabled={saved}
-              style={{
-                width: '100%', padding: '14px',
-                background: 'transparent',
-                border: `1px solid ${saved ? 'rgba(255,255,255,0.1)' : 'rgba(51,98,255,0.4)'}`,
-                borderRadius: 12, color: saved ? 'rgba(255,255,255,0.3)' : '#6b8fff',
-                fontSize: 14, fontWeight: 600, cursor: saved ? 'default' : 'pointer',
-                fontFamily: 'Manrope, sans-serif', marginTop: 12,
-                transition: 'all 0.2s',
-              }}
-            >
-              {saved ? '✓ Saved to library' : 'Save to library'}
-            </button>
-          )}
+      {/* Recent carousels */}
+      {recentCarousels.length > 0 && (
+        <div style={{ marginTop: slides.length > 0 ? 0 : 8, paddingBottom: 32 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+            <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: 2, color: 'var(--app-muted)', textTransform: 'uppercase' }}>Recent</p>
+            <Link href="/library" style={{ fontSize: 11, fontWeight: 600, color: 'var(--app-blue-l)', textDecoration: 'none' }}>See all →</Link>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {recentCarousels.map(c => {
+              const isOpen = expandedId === c.id
+              return (
+                <div key={c.id} style={{
+                  borderRadius: 12,
+                  background: isOpen ? 'rgba(79,107,255,0.08)' : 'var(--app-bg3)',
+                  border: `1px solid ${isOpen ? 'rgba(79,107,255,0.3)' : 'var(--app-border)'}`,
+                  overflow: 'hidden',
+                  transition: 'border-color 0.2s, background 0.2s',
+                }}>
+                  {/* Row — always visible */}
+                  <div
+                    onClick={() => setExpandedId(isOpen ? null : c.id)}
+                    style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', cursor: 'pointer' }}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2.5, flexShrink: 0 }}>
+                      {(c.slides || []).slice(0, 5).map((_, i) => (
+                        <div key={i} style={{ width: 3, height: 8, borderRadius: 2, background: isOpen ? 'var(--app-blue)' : 'rgba(79,107,255,0.5)' }} />
+                      ))}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ fontSize: 13, fontWeight: 600, color: '#fff', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 3 }}>{c.topic}</p>
+                      <p style={{ fontSize: 11, color: 'var(--app-muted)' }}>
+                        {c.slides?.length || 0} slides · {new Date(c.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      </p>
+                    </div>
+                    {c.pillar && (
+                      <span style={{
+                        fontSize: 9, fontWeight: 600, letterSpacing: 0.8, textTransform: 'uppercase',
+                        color: 'var(--app-blue-l)', padding: '3px 8px',
+                        background: 'rgba(79,107,255,0.12)', borderRadius: 6, flexShrink: 0,
+                      }}>{c.pillar.split(' ')[0]}</span>
+                    )}
+                    <span className="material-icons-round" style={{ fontSize: 16, color: 'var(--app-muted)', flexShrink: 0, transition: 'transform 0.2s', transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>expand_more</span>
+                  </div>
 
-          {/* Hook display */}
-          {hook && (
-            <div style={{
-              marginTop: 24, padding: '16px', borderRadius: 12,
-              background: 'rgba(51,98,255,0.06)',
-              border: '1px solid rgba(51,98,255,0.15)',
-            }}>
-              <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: 2, color: '#3362ff', textTransform: 'uppercase', marginBottom: 8 }}>Hook</p>
-              <p style={{ fontSize: 15, fontWeight: 700, color: '#fff', lineHeight: 1.4 }}>{hook}</p>
-            </div>
-          )}
+                  {/* Expanded preview */}
+                  {isOpen && (
+                    <div style={{ borderTop: '1px solid rgba(79,107,255,0.15)', paddingBottom: 16 }}>
+                      <div className="carousel-scroll-wrap" style={{ marginBottom: 0, marginTop: 16 }}>
+                        <div className="carousel-scale-wrap">
+                          <CarouselPreview slides={c.slides} topic={c.topic} />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         </div>
-
-        {/* Right: preview */}
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
-          {slides.length > 0 ? (
-            <CarouselPreview slides={slides} onExport={handleExport} />
-          ) : (
-            <div style={{
-              width: 420, aspectRatio: '4/5',
-              background: 'rgba(255,255,255,0.02)',
-              border: '1px dashed rgba(255,255,255,0.08)',
-              borderRadius: 18,
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              gap: 16,
-            }}>
-              <div style={{
-                width: 64, height: 64, borderRadius: '50%',
-                background: 'rgba(51,98,255,0.08)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-                  <rect x="3" y="3" width="18" height="18" rx="3" stroke="#3362ff" strokeWidth="1.5" strokeOpacity="0.5" />
-                  <path d="M8 12h8M12 8v8" stroke="#3362ff" strokeWidth="1.5" strokeLinecap="round" strokeOpacity="0.5" />
-                </svg>
-              </div>
-              <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.2)', textAlign: 'center', lineHeight: 1.5 }}>
-                Your carousel preview<br />will appear here
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-    </main>
+      )}
+      <PublishPanel
+        isOpen={publishOpen}
+        onClose={() => setPublishOpen(false)}
+        slides={slides}
+        initialCaption={generatedCaption}
+        initialHashtags={generatedHashtags}
+        slideCount={slides.length}
+      />
+    </div>
   )
 }
