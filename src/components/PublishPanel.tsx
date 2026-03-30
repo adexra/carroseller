@@ -23,13 +23,35 @@ export default function PublishPanel({
   initialHashtags,
   slideCount,
 }: PublishPanelProps) {
-  const [caption,  setCaption]  = useState(initialCaption)
-  const [hashtags, setHashtags] = useState(initialHashtags.map(h => `#${h}`).join(' '))
-  const [status,   setStatus]   = useState<PublishStatus>('idle')
-  const [error,    setError]    = useState<string | null>(null)
-  const [postUrl,  setPostUrl]  = useState<string | null>(null)
+  const [caption,       setCaption]       = useState(initialCaption)
+  const [hashtags,      setHashtags]      = useState(initialHashtags.map(h => `#${h}`).join(' '))
+  const [status,        setStatus]        = useState<PublishStatus>('idle')
+  const [error,         setError]         = useState<string | null>(null)
+  const [postUrl,       setPostUrl]       = useState<string | null>(null)
+  const [generating,    setGenerating]    = useState(false)
+  const [generateError, setGenerateError] = useState<string | null>(null)
 
   const { captureSlides } = useSlideCapture()
+
+  const handleGenerate = useCallback(async () => {
+    setGenerating(true)
+    setGenerateError(null)
+    try {
+      const res = await fetch('/api/generate-caption', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ slides }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Generation failed')
+      setCaption(data.caption)
+      setHashtags((data.hashtags as string[]).map((h: string) => `#${h}`).join(' '))
+    } catch (err: unknown) {
+      setGenerateError(err instanceof Error ? err.message : 'Generation failed')
+    } finally {
+      setGenerating(false)
+    }
+  }, [slides])
 
   const fullCaption = `${caption}\n\n${hashtags}`
   const charCount   = fullCaption.length
@@ -172,6 +194,35 @@ export default function PublishPanel({
               {slideCount} slides ready to publish
             </span>
           </div>
+
+          {/* Auto-generate button */}
+          <button
+            onClick={handleGenerate}
+            disabled={generating || isLoading}
+            style={{
+              width: '100%', marginBottom: 16,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              padding: '11px 16px',
+              background: generating ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.06)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              borderRadius: 12, cursor: generating ? 'wait' : 'pointer',
+              fontFamily: 'var(--font-unbounded)', fontSize: 11, fontWeight: 700,
+              color: generating ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.7)',
+              letterSpacing: '-0.1px', transition: 'all 0.15s',
+            }}
+          >
+            <span
+              className="material-icons-round"
+              style={{ fontSize: 15, animation: generating ? 'spin 1s linear infinite' : 'none' }}
+            >
+              {generating ? 'sync' : 'auto_awesome'}
+            </span>
+            {generating ? 'Generating…' : 'Auto-generate caption & hashtags'}
+          </button>
+
+          {generateError && (
+            <p style={{ fontSize: 11, color: '#ff8080', marginBottom: 12, marginTop: -8 }}>{generateError}</p>
+          )}
 
           {/* Caption editor */}
           <div style={{ marginBottom: 16 }}>
