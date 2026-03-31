@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import type { Slide, Carousel } from '@/lib/supabase'
+import { useSlideCapture } from '@/hooks/useSlideCapture'
 
 const CarouselPreview = dynamic(() => import('@/components/CarouselPreview'), { ssr: false })
 const PublishPanel    = dynamic(() => import('@/components/PublishPanel'), { ssr: false })
@@ -21,11 +22,12 @@ const PILLARS = [
   'Behind the Business',
 ]
 
-type DriveImage = { id: string; name: string; thumbnail: string | null }
+type DriveMedia = { id: string; name: string; type: 'image' | 'video'; thumbnail: string | null }
 
 export default function Home() {
   const [topic, setTopic] = useState('')
   const [pillar, setPillar] = useState('')
+  const [language, setLanguage] = useState<'en' | 'pt'>('pt')
   const [loading, setLoading] = useState(false)
   const [slides, setSlides] = useState<Slide[]>([])
   const [hook, setHook] = useState('')
@@ -33,12 +35,18 @@ export default function Home() {
   const [saved, setSaved] = useState(false)
 
   const [publishOpen,       setPublishOpen]       = useState(false)
+  const [capturedImages,    setCapturedImages]    = useState<string[]>([])
+  const [capturing,         setCapturing]         = useState(false)
   const [generatedCaption,  setGeneratedCaption]  = useState('')
   const [generatedHashtags, setGeneratedHashtags] = useState<string[]>([])
 
-  const [driveImages, setDriveImages] = useState<DriveImage[]>([])
+  const { captureSlides } = useSlideCapture()
+
+  const [driveMedia, setDriveMedia] = useState<DriveMedia[]>([])
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null)
   const [heroBg, setHeroBg] = useState<string | null>(null)
+  const [heroBgType, setHeroBgType] = useState<'image' | 'video'>('image')
+  const [extraImages, setExtraImages] = useState<(string | null)[]>([])
   const [loadingImages, setLoadingImages] = useState(false)
   const [loadingBg, setLoadingBg] = useState(false)
 
@@ -56,16 +64,32 @@ export default function Home() {
     setLoadingImages(true)
     fetch('/api/drive-images')
       .then(r => r.json())
-      .then(async (data: DriveImage[]) => {
+      .then(async (data: DriveMedia[]) => {
         if (!Array.isArray(data) || data.length === 0) return
-        setDriveImages(data)
+        setDriveMedia(data)
         const random = data[Math.floor(Math.random() * data.length)]
         setSelectedImageId(random.id)
         setLoadingBg(true)
         try {
-          const res = await fetch(`/api/drive-images/proxy?id=${random.id}`)
-          const img = await res.json()
-          if (img.base64) setHeroBg(`data:${img.contentType};base64,${img.base64}`)
+          if (random.type === 'video') {
+            setHeroBgType('video')
+            setHeroBg(`/api/drive-images/proxy?id=${random.id}&mode=stream`)
+          } else {
+            setHeroBgType('image')
+            const res = await fetch(`/api/drive-images/proxy?id=${random.id}`)
+            const img = await res.json()
+            if (img.base64) setHeroBg(`data:${img.contentType};base64,${img.base64}`)
+          }
+          // Load up to 2 extra images (excluding the selected hero) for other slides
+          const others = data.filter(m => m.id !== random.id && m.type === 'image').slice(0, 2)
+          const extras = await Promise.all(others.map(async m => {
+            try {
+              const r = await fetch(`/api/drive-images/proxy?id=${m.id}`)
+              const d = await r.json()
+              return d.base64 ? `data:${d.contentType};base64,${d.base64}` : null
+            } catch { return null }
+          }))
+          setExtraImages(extras)
         } catch { /* silent */ }
         finally { setLoadingBg(false) }
       })
@@ -73,18 +97,35 @@ export default function Home() {
       .finally(() => setLoadingImages(false))
   }, [])
 
-  async function selectImage(id: string) {
+  async function selectMedia(id: string) {
     if (selectedImageId === id) {
       setSelectedImageId(null)
       setHeroBg(null)
       return
     }
+    const item = driveMedia.find(m => m.id === id)
     setSelectedImageId(id)
     setLoadingBg(true)
     try {
-      const res = await fetch(`/api/drive-images/proxy?id=${id}`)
-      const data = await res.json()
-      if (data.base64) setHeroBg(`data:${data.contentType};base64,${data.base64}`)
+      if (item?.type === 'video') {
+        setHeroBgType('video')
+        setHeroBg(`/api/drive-images/proxy?id=${id}&mode=stream`)
+      } else {
+        setHeroBgType('image')
+        const res = await fetch(`/api/drive-images/proxy?id=${id}`)
+        const data = await res.json()
+        if (data.base64) setHeroBg(`data:${data.contentType};base64,${data.base64}`)
+      }
+      // Refresh extra images excluding new hero
+      const others = driveMedia.filter(m => m.id !== id && m.type === 'image').slice(0, 2)
+      const extras = await Promise.all(others.map(async m => {
+        try {
+          const r = await fetch(`/api/drive-images/proxy?id=${m.id}`)
+          const d = await r.json()
+          return d.base64 ? `data:${d.contentType};base64,${d.base64}` : null
+        } catch { return null }
+      }))
+      setExtraImages(extras)
     } catch { setHeroBg(null) }
     finally { setLoadingBg(false) }
   }
@@ -99,7 +140,7 @@ export default function Home() {
       const res = await fetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic, pillar }),
+        body: JSON.stringify({ topic, pillar, language }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Generation failed')
@@ -170,18 +211,18 @@ export default function Home() {
         </select>
       </div>
 
-      {/* Hero image picker */}
+      {/* Hero media picker */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
         <p className="field-label" style={{ margin: 0 }}>
-          <span className="material-icons-round">image</span>
-          Hero Image
+          <span className="material-icons-round">perm_media</span>
+          Hero Background
         </p>
-        {driveImages.length > 0 && (
+        {driveMedia.length > 0 && (
           <button
             onClick={async () => {
-              const pool = driveImages.filter(img => img.id !== selectedImageId)
-              const pick = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : driveImages[Math.floor(Math.random() * driveImages.length)]
-              await selectImage(pick.id)
+              const pool = driveMedia.filter(m => m.id !== selectedImageId)
+              const pick = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : driveMedia[Math.floor(Math.random() * driveMedia.length)]
+              await selectMedia(pick.id)
             }}
             disabled={loadingBg}
             style={{
@@ -203,24 +244,29 @@ export default function Home() {
         borderRadius: 14,
       }}>
         {loadingImages ? (
-          <p style={{ fontSize: 11, color: 'var(--app-muted)', textAlign: 'center', padding: '10px 0' }}>Loading images...</p>
-        ) : driveImages.length === 0 ? (
-          <p style={{ fontSize: 11, color: 'var(--app-muted)', textAlign: 'center', padding: '10px 0' }}>No images found in Drive folder.</p>
+          <p style={{ fontSize: 11, color: 'var(--app-muted)', textAlign: 'center', padding: '10px 0' }}>Loading media...</p>
+        ) : driveMedia.length === 0 ? (
+          <p style={{ fontSize: 11, color: 'var(--app-muted)', textAlign: 'center', padding: '10px 0' }}>No media found in Drive folder.</p>
         ) : (
           <div className="hero-img-grid">
-            {driveImages.map(img => (
+            {driveMedia.map(item => (
               <div
-                key={img.id}
-                onClick={() => selectImage(img.id)}
-                className={`hero-img-cell${selectedImageId === img.id ? ' selected' : ''}`}
+                key={item.id}
+                onClick={() => selectMedia(item.id)}
+                className={`hero-img-cell${selectedImageId === item.id ? ' selected' : ''}`}
               >
-                {img.thumbnail
-                  ? <img src={img.thumbnail} alt={img.name} />
+                {item.thumbnail
+                  ? <img src={item.thumbnail} alt={item.name} />
                   : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <span style={{ fontSize: 9, color: 'var(--app-muted)' }}>IMG</span>
+                      <span className="material-icons-round" style={{ fontSize: 16, color: 'var(--app-muted)' }}>{item.type === 'video' ? 'videocam' : 'image'}</span>
                     </div>
                 }
-                {loadingBg && selectedImageId === img.id && (
+                {item.type === 'video' && (
+                  <div style={{ position: 'absolute', bottom: 3, left: 3, background: 'rgba(0,0,0,0.7)', borderRadius: 3, padding: '1px 4px', display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <span className="material-icons-round" style={{ fontSize: 8, color: '#5dffb8' }}>play_arrow</span>
+                  </div>
+                )}
+                {loadingBg && selectedImageId === item.id && (
                   <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8 }}>
                     <span style={{ fontSize: 9, color: '#fff' }}>...</span>
                   </div>
@@ -230,8 +276,27 @@ export default function Home() {
           </div>
         )}
         {selectedImageId && !loadingBg && (
-          <p style={{ fontSize: 10, color: 'var(--app-blue-l)', marginTop: 8, textAlign: 'center' }}>✓ Set as hero background</p>
+          <p style={{ fontSize: 10, color: 'var(--app-blue-l)', marginTop: 8, textAlign: 'center' }}>✓ {heroBgType === 'video' ? 'Video' : 'Image'} set as hero background</p>
         )}
+      </div>
+
+      {/* Language toggle */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+        {(['pt', 'en'] as const).map(lang => (
+          <button
+            key={lang}
+            onClick={() => setLanguage(lang)}
+            style={{
+              flex: 1, padding: '10px 0', borderRadius: 10, fontSize: 12, fontWeight: 700,
+              fontFamily: 'var(--font-dm)', cursor: 'pointer', transition: 'all 0.15s',
+              border: language === lang ? '1px solid var(--app-blue)' : '1px solid var(--app-border)',
+              background: language === lang ? 'rgba(79,107,255,0.15)' : 'var(--app-bg3)',
+              color: language === lang ? 'var(--app-blue-l)' : 'var(--app-muted)',
+            }}
+          >
+            {lang === 'pt' ? '🇧🇷 Português' : '🇺🇸 English'}
+          </button>
+        ))}
       </div>
 
       {/* Generate */}
@@ -263,17 +328,31 @@ export default function Home() {
         <>
           <div className="carousel-scroll-wrap">
             <div className="carousel-scale-wrap">
-              <CarouselPreview slides={slides} heroBg={heroBg} topic={topic} />
+              <CarouselPreview slides={slides} heroBg={heroBg} heroBgType={heroBgType} extraImages={extraImages} topic={topic} />
             </div>
           </div>
 
           <button
-            onClick={() => setPublishOpen(true)}
+            onClick={async () => {
+              setCapturing(true)
+              try {
+                const imgs = await captureSlides(slides.length)
+                setCapturedImages(imgs)
+                setPublishOpen(true)
+              } catch (e) {
+                console.error('Capture failed:', e)
+              } finally {
+                setCapturing(false)
+              }
+            }}
+            disabled={capturing}
             className="publish-btn"
-            style={{ marginBottom: 12 }}
+            style={{ marginBottom: 12, opacity: capturing ? 0.6 : 1 }}
           >
-            <span className="material-icons-round">send</span>
-            Publish to Instagram
+            <span className="material-icons-round" style={{ animation: capturing ? 'spin 1s linear infinite' : 'none' }}>
+              {capturing ? 'sync' : 'send'}
+            </span>
+            {capturing ? 'Preparing slides…' : 'Publish to Instagram'}
           </button>
 
           <button
@@ -357,6 +436,7 @@ export default function Home() {
         isOpen={publishOpen}
         onClose={() => setPublishOpen(false)}
         slides={slides}
+        capturedImages={capturedImages}
         initialCaption={generatedCaption}
         initialHashtags={generatedHashtags}
         slideCount={slides.length}

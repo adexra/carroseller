@@ -114,10 +114,12 @@ function buildSystemPrompt(): string {
 ${SLIDE_SCHEMA}`
 }
 
-function buildUserPrompt(topic: string, pillar?: string): string {
+function buildUserPrompt(topic: string, pillar?: string, language?: string): string {
+  const isPortuguese = language === 'pt'
   return [
     `Topic: "${topic.trim()}"`,
     pillar ? `Content pillar: ${pillar}` : null,
+    isPortuguese ? `Language: Write ALL slide content in Brazilian Portuguese (pt-BR). Hooks, headings, body, pills, steps, quotes, CTA — everything in Portuguese. Use informal Brazilian Portuguese — the same rhythm and directness you'd use talking to a friend.` : null,
     ``,
     `Write this carousel as a story from your own life and journey.`,
     ``,
@@ -248,8 +250,9 @@ async function callAzure(
 export async function POST(req: NextRequest) {
   try {
     const body   = await req.json()
-    const topic  = (body?.topic ?? '') as string
-    const pillar = body?.pillar as string | undefined
+    const topic    = (body?.topic ?? '') as string
+    const pillar   = body?.pillar    as string | undefined
+    const language = body?.language  as string | undefined
 
     if (!topic || topic.trim().length < 3) {
       return NextResponse.json(
@@ -264,7 +267,7 @@ export async function POST(req: NextRequest) {
     }
 
     const systemPrompt = buildSystemPrompt()
-    const userPrompt   = buildUserPrompt(topic, pillar)
+    const userPrompt   = buildUserPrompt(topic, pillar, language)
 
     // Attempt 1
     let parsed = await callAzure(systemPrompt, userPrompt, apiKey, 0.75)
