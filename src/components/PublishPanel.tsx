@@ -1,16 +1,17 @@
 'use client'
 
 import { useState, useCallback } from 'react'
-import { useSlideCapture } from '@/hooks/useSlideCapture'
 import type { Slide } from '@/lib/supabase'
 
 interface PublishPanelProps {
   isOpen:          boolean
   onClose:         () => void
   slides:          Slide[]
+  capturedImages:  string[]
   initialCaption:  string
   initialHashtags: string[]
   slideCount:      number
+  language?:       'en' | 'pt'
 }
 
 type PublishStatus = 'idle' | 'capturing' | 'uploading' | 'publishing' | 'done' | 'error'
@@ -19,9 +20,11 @@ export default function PublishPanel({
   isOpen,
   onClose,
   slides,
+  capturedImages,
   initialCaption,
   initialHashtags,
   slideCount,
+  language = 'pt',
 }: PublishPanelProps) {
   const [caption,       setCaption]       = useState(initialCaption)
   const [hashtags,      setHashtags]      = useState(initialHashtags.map(h => `#${h}`).join(' '))
@@ -31,8 +34,6 @@ export default function PublishPanel({
   const [generating,    setGenerating]    = useState(false)
   const [generateError, setGenerateError] = useState<string | null>(null)
 
-  const { captureSlides } = useSlideCapture()
-
   const handleGenerate = useCallback(async () => {
     setGenerating(true)
     setGenerateError(null)
@@ -40,7 +41,7 @@ export default function PublishPanel({
       const res = await fetch('/api/generate-caption', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ slides }),
+        body:    JSON.stringify({ slides, language }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Generation failed')
@@ -59,12 +60,10 @@ export default function PublishPanel({
   const handlePublish = useCallback(async () => {
     try {
       setError(null)
-      setStatus('capturing')
-
-      // 1. Capture slides as base64 PNGs
-      const images = await captureSlides(slideCount)
-
       setStatus('uploading')
+
+      // Images were captured before the panel opened — use them directly
+      const images = capturedImages
 
       // 2. Upload to Supabase Storage, get public URLs
       const carouselId = `carousel-${Date.now()}`
@@ -106,18 +105,18 @@ export default function PublishPanel({
       setError(err instanceof Error ? err.message : 'Something went wrong')
       setStatus('error')
     }
-  }, [captureSlides, slideCount, fullCaption])
+  }, [capturedImages, fullCaption])
 
   const statusLabel: Record<PublishStatus, string> = {
     idle:       'Publish to Instagram',
-    capturing:  'Capturing slides…',
+    capturing:  'Uploading images…',
     uploading:  'Uploading images…',
     publishing: 'Publishing to Instagram…',
     done:       'Published ✓',
     error:      'Try again',
   }
 
-  const isLoading = ['capturing', 'uploading', 'publishing'].includes(status)
+  const isLoading = ['uploading', 'publishing'].includes(status)
 
   if (!isOpen) return null
 

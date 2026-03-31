@@ -8,7 +8,7 @@ const AZURE_URL =
 
 export async function POST(req: NextRequest) {
   try {
-    const { slides }: { slides: Slide[] } = await req.json()
+    const { slides, language }: { slides: Slide[]; language?: string } = await req.json()
 
     if (!Array.isArray(slides) || slides.length === 0) {
       return NextResponse.json({ error: 'slides array is required' }, { status: 400 })
@@ -27,19 +27,21 @@ export async function POST(req: NextRequest) {
       return parts.join(' — ')
     }).join('\n')
 
-    const systemPrompt = `You are writing Instagram captions for L. Varela, founder of Adexra, an advertising and automation agency.
+    const isPortuguese = language === 'pt'
 
+    const systemPrompt = `You are writing Instagram captions for L. Varela, founder of Adexra, an advertising and automation agency.
+${isPortuguese ? '\nWrite everything in Brazilian Portuguese (pt-BR). Use informal, direct language — the same tone you\'d use talking to a friend. Contractions and colloquialisms are welcome.\n' : ''}
 Voice rules:
-- First person singular throughout: "I", "me", "my"
-- Contractions always: "I'm" not "I am"
+- First person singular throughout: ${isPortuguese ? '"eu", "me", "meu", "minha"' : '"I", "me", "my"'}
+- Contractions always: ${isPortuguese ? 'natural pt-BR contractions (\'tô, 'tava, pra, etc.)' : '"I\'m" not "I am"'}
 - Average sentence length under 12 words
 - No motivational filler, no rhetorical questions
 - Feels like a founder sharing a real experience, not a content marketer
 
 Return a single valid JSON object with exactly two fields:
 {
-  "caption": "3-5 sentences. First person. Natural extension of the carousel story. Opens with the hook, expands on the shift, ends with a soft invitation. Under 200 words. No hashtags.",
-  "hashtags": ["array", "of", "20", "to", "25", "strings", "without", "hash", "symbol", "all", "lowercase", "no", "spaces"]
+  "caption": "3-5 sentences. First person. Natural extension of the carousel story. Opens with the hook, expands on the shift, ends with a soft invitation. Under 200 words. No hashtags.${isPortuguese ? ' In Brazilian Portuguese.' : ''}",
+  "hashtags": ["array", "of", "20", "to", "25", "strings", "without", "hash", "symbol", "all", "lowercase", "no", "spaces${isPortuguese ? ' mix portuguese and english hashtags that are actually used on instagram brasil' : ''}"]
 }`
 
     const userPrompt = `Generate a caption and hashtags for this Instagram carousel:\n\n${summary}`

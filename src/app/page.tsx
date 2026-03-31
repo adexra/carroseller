@@ -440,6 +440,7 @@ export default function Home() {
         initialCaption={generatedCaption}
         initialHashtags={generatedHashtags}
         slideCount={slides.length}
+        language={language}
       />
     </div>
   )
