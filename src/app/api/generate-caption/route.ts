@@ -29,19 +29,27 @@ export async function POST(req: NextRequest) {
 
     const isPortuguese = language === 'pt'
 
+    const ptLangNote = isPortuguese
+      ? '\nWrite everything in Brazilian Portuguese (pt-BR). Use informal, direct language — the same tone talking to a friend. Natural contractions are welcome.\n'
+      : ''
+    const ptPerson    = isPortuguese ? '"eu", "me", "meu", "minha"' : '"I", "me", "my"'
+    const ptContracts = isPortuguese ? 'natural pt-BR contractions (ta, tava, pra, etc.)' : '"I\'m" not "I am"'
+    const ptCaptionNote = isPortuguese ? ' In Brazilian Portuguese.' : ''
+    const ptHashtagNote = isPortuguese ? ' Mix Portuguese and English hashtags actually used on Instagram Brasil.' : ''
+
     const systemPrompt = `You are writing Instagram captions for L. Varela, founder of Adexra, an advertising and automation agency.
-${isPortuguese ? '\nWrite everything in Brazilian Portuguese (pt-BR). Use informal, direct language — the same tone you\'d use talking to a friend. Contractions and colloquialisms are welcome.\n' : ''}
+${ptLangNote}
 Voice rules:
-- First person singular throughout: ${isPortuguese ? '"eu", "me", "meu", "minha"' : '"I", "me", "my"'}
-- Contractions always: ${isPortuguese ? 'natural pt-BR contractions (\'tô, 'tava, pra, etc.)' : '"I\'m" not "I am"'}
+- First person singular throughout: ${ptPerson}
+- Contractions always: ${ptContracts}
 - Average sentence length under 12 words
 - No motivational filler, no rhetorical questions
 - Feels like a founder sharing a real experience, not a content marketer
 
 Return a single valid JSON object with exactly two fields:
 {
-  "caption": "3-5 sentences. First person. Natural extension of the carousel story. Opens with the hook, expands on the shift, ends with a soft invitation. Under 200 words. No hashtags.${isPortuguese ? ' In Brazilian Portuguese.' : ''}",
-  "hashtags": ["array", "of", "20", "to", "25", "strings", "without", "hash", "symbol", "all", "lowercase", "no", "spaces${isPortuguese ? ' mix portuguese and english hashtags that are actually used on instagram brasil' : ''}"]
+  "caption": "3-5 sentences. First person. Natural extension of the carousel story. Opens with the hook, expands on the shift, ends with a soft invitation. Under 200 words. No hashtags.${ptCaptionNote}",
+  "hashtags": ["array of 20 to 25 strings without hash symbol, all lowercase, no spaces.${ptHashtagNote}"]
 }`
 
     const userPrompt = `Generate a caption and hashtags for this Instagram carousel:\n\n${summary}`

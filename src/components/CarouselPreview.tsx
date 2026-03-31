@@ -2,7 +2,15 @@
 
 import { useState, useRef } from 'react'
 import type { Slide } from '@/lib/supabase'
+import {
+  ArrowRight, Check, X, ChevronRight, Globe, Calendar,
+  Zap, BarChart2, Layers, Code2, Target, TrendingUp,
+  Settings, Cpu, Workflow, DollarSign, Clock, Users,
+  AlertTriangle, Lightbulb, Repeat, Shield, Play,
+  ExternalLink, Star, ArrowUpRight,
+} from 'lucide-react'
 
+// ─── Export helper ────────────────────────────────────────────
 async function downloadSlidesAsPng(
   trackEl: HTMLDivElement,
   slideCount: number,
@@ -14,7 +22,6 @@ async function downloadSlidesAsPng(
   for (let i = 0; i < slideCount; i++) {
     const slideEl = trackEl.children[i] as HTMLElement
     if (!slideEl) continue
-
     const canvas = await html2canvas(slideEl, {
       useCORS: true,
       allowTaint: true,
@@ -24,7 +31,6 @@ async function downloadSlidesAsPng(
       backgroundColor: null,
       logging: false,
     })
-
     const url = canvas.toDataURL('image/png')
     const a = document.createElement('a')
     a.href = url
@@ -34,110 +40,162 @@ async function downloadSlidesAsPng(
   }
 }
 
-// ─── Fonts ────────────────────────────────────────────────────
-// Use DM Sans as body (matches reference HTML) and Unbounded for headings
-const FONT_UNBOUNDED  = 'var(--font-unbounded), Unbounded, sans-serif'
-const FONT_INSTRUMENT = 'var(--font-instrument), "Instrument Serif", serif'
-const FONT_DM         = 'var(--font-dm), "DM Sans", sans-serif'
+// ─── Fonts ─────────────────────────────────────────────────────
+const F_UNBOUNDED  = 'var(--font-unbounded), Unbounded, sans-serif'
+const F_INSTRUMENT = 'var(--font-instrument), "Instrument Serif", serif'
+const F_DM         = 'var(--font-dm), "DM Sans", sans-serif'
 
-// ─── Colors ───────────────────────────────────────────────────
-const BLUE   = '#4F6BFF'
-const BLUE_L = '#8B9FFF'
-const GREEN  = '#5dffb8'
+// ─── Brand tokens (Adexra) ─────────────────────────────────────
+const BG       = '#01020E'
+const BG_MUTED = '#0D0F1E'
+const ACCENT   = '#3362FF'
+const ACCENT_S = 'rgba(51,98,255,0.12)'
+const ACCENT_B = 'rgba(51,98,255,0.28)'
+const FG       = '#F4F4F6'
+const FG2      = '#6B7080'
+const BORDER   = 'rgba(244,244,246,0.07)'
+const BORDER_S = 'rgba(244,244,246,0.14)'
+const ERR      = '#FF3B5C'
+const GREEN    = '#00D68F'
 
-// ─── Shared style objects ─────────────────────────────────────
+// ─── Brandfetch logo resolver ──────────────────────────────────
+// Returns a CDN logo URL if a known brand is detected in the text
+function brandLogo(text: string): string | null {
+  const t = text.toLowerCase()
+  const map: Record<string, string> = {
+    'claude':     'https://logo.clearbit.com/anthropic.com',
+    'anthropic':  'https://logo.clearbit.com/anthropic.com',
+    'openai':     'https://logo.clearbit.com/openai.com',
+    'chatgpt':    'https://logo.clearbit.com/openai.com',
+    'gpt':        'https://logo.clearbit.com/openai.com',
+    'google':     'https://logo.clearbit.com/google.com',
+    'meta':       'https://logo.clearbit.com/meta.com',
+    'instagram':  'https://logo.clearbit.com/instagram.com',
+    'facebook':   'https://logo.clearbit.com/facebook.com',
+    'notion':     'https://logo.clearbit.com/notion.so',
+    'shopify':    'https://logo.clearbit.com/shopify.com',
+    'stripe':     'https://logo.clearbit.com/stripe.com',
+    'zapier':     'https://logo.clearbit.com/zapier.com',
+    'slack':      'https://logo.clearbit.com/slack.com',
+    'hubspot':    'https://logo.clearbit.com/hubspot.com',
+    'salesforce': 'https://logo.clearbit.com/salesforce.com',
+    'vercel':     'https://logo.clearbit.com/vercel.com',
+    'supabase':   'https://logo.clearbit.com/supabase.com',
+    'figma':      'https://logo.clearbit.com/figma.com',
+    'linear':     'https://logo.clearbit.com/linear.app',
+    'github':     'https://logo.clearbit.com/github.com',
+    'amazon':     'https://logo.clearbit.com/amazon.com',
+    'aws':        'https://logo.clearbit.com/aws.amazon.com',
+    'microsoft':  'https://logo.clearbit.com/microsoft.com',
+    'apple':      'https://logo.clearbit.com/apple.com',
+    'netflix':    'https://logo.clearbit.com/netflix.com',
+    'spotify':    'https://logo.clearbit.com/spotify.com',
+    'twitter':    'https://logo.clearbit.com/twitter.com',
+    'x.com':      'https://logo.clearbit.com/twitter.com',
+    'linkedin':   'https://logo.clearbit.com/linkedin.com',
+    'youtube':    'https://logo.clearbit.com/youtube.com',
+    'tiktok':     'https://logo.clearbit.com/tiktok.com',
+    'whatsapp':   'https://logo.clearbit.com/whatsapp.com',
+    'wordpress':  'https://logo.clearbit.com/wordpress.com',
+    'webflow':    'https://logo.clearbit.com/webflow.com',
+    'framer':     'https://logo.clearbit.com/framer.com',
+    'make':       'https://logo.clearbit.com/make.com',
+    'n8n':        'https://logo.clearbit.com/n8n.io',
+    'airtable':   'https://logo.clearbit.com/airtable.com',
+  }
+  for (const [key, url] of Object.entries(map)) {
+    if (t.includes(key)) return url
+  }
+  return null
+}
+
+// Detect brand logos in all pill/item/step text and return unique logos
+function detectBrands(texts: string[]): string[] {
+  const seen: Record<string, boolean> = {}
+  const logos: string[] = []
+  for (const t of texts) {
+    const logo = brandLogo(t)
+    if (logo && !seen[logo]) { seen[logo] = true; logos.push(logo) }
+  }
+  return logos.slice(0, 4)
+}
+
+// ─── Icon resolver (Lucide) ────────────────────────────────────
+function iconForItem(label: string) {
+  const l = label.toLowerCase()
+  if (l.includes('meta') || l.includes('ads') || l.includes('campaign'))       return Target
+  if (l.includes('creat') || l.includes('video') || l.includes('content'))     return Play
+  if (l.includes('report') || l.includes('analyt') || l.includes('data'))      return BarChart2
+  if (l.includes('land') || l.includes('web') || l.includes('site'))           return Globe
+  if (l.includes('strat') || l.includes('funnel') || l.includes('system'))     return Workflow
+  if (l.includes('auto') || l.includes('workflow'))                             return Repeat
+  if (l.includes('revenu') || l.includes('money') || l.includes('sales'))      return DollarSign
+  if (l.includes('time') || l.includes('hour') || l.includes('fast'))          return Clock
+  if (l.includes('client') || l.includes('user') || l.includes('customer'))    return Users
+  if (l.includes('code') || l.includes('dev') || l.includes('tech'))           return Code2
+  if (l.includes('scale') || l.includes('grow'))                               return TrendingUp
+  if (l.includes('secur') || l.includes('trust'))                               return Shield
+  if (l.includes('ai') || l.includes('model') || l.includes('gpt'))            return Cpu
+  if (l.includes('settl') || l.includes('config') || l.includes('set'))        return Settings
+  if (l.includes('layer') || l.includes('stack') || l.includes('integr'))      return Layers
+  if (l.includes('idea') || l.includes('insight') || l.includes('learn'))      return Lightbulb
+  if (l.includes('warn') || l.includes('risk') || l.includes('problem'))       return AlertTriangle
+  if (l.includes('power') || l.includes('zap'))                                return Zap
+  return ArrowRight
+}
+
+// ─── Glassmorphism ─────────────────────────────────────────────
 const glass: React.CSSProperties = {
-  background: 'rgba(255,255,255,0.065)',
-  border: '1px solid rgba(255,255,255,0.13)',
-  borderRadius: 14,
-  backdropFilter: 'blur(14px)',
-  WebkitBackdropFilter: 'blur(14px)',
-}
-
-const glassSol: React.CSSProperties = {
-  background: 'rgba(255,255,255,0.06)',
-  border: '1px solid rgba(255,255,255,0.18)',
+  background: 'rgba(244,244,246,0.04)',
+  border: `1px solid ${BORDER}`,
   borderRadius: 12,
-  backdropFilter: 'blur(8px)',
-  WebkitBackdropFilter: 'blur(8px)',
+  backdropFilter: 'blur(12px)',
+  WebkitBackdropFilter: 'blur(12px)',
 }
 
+const glassBright: React.CSSProperties = {
+  background: 'rgba(244,244,246,0.07)',
+  border: `1px solid ${BORDER_S}`,
+  borderRadius: 12,
+  backdropFilter: 'blur(16px)',
+  WebkitBackdropFilter: 'blur(16px)',
+}
+
+// ─── Slide backgrounds per type ────────────────────────────────
 const SLIDE_BG: Record<string, string> = {
-  hero:     'radial-gradient(ellipse 90% 80% at 110% -10%, rgba(79,107,255,.32) 0%, transparent 60%), #030308',
-  problem:  'radial-gradient(ellipse 70% 60% at 20% 15%, rgba(220,50,60,.3) 0%, transparent 65%), radial-gradient(ellipse 50% 40% at 80% 85%, rgba(180,30,40,.15) 0%, transparent 60%), #0a0305',
-  solution: 'linear-gradient(155deg, #0d1640 0%, #1a2e80 45%, #2d4fc4 80%, #4f6bff 100%)',
-  features: 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(79,107,255,.18) 0%, transparent 70%), #050508',
-  results:  'radial-gradient(ellipse 60% 50% at 80% 80%, rgba(0,220,120,.12) 0%, transparent 60%), radial-gradient(ellipse 50% 40% at 10% 20%, rgba(79,107,255,.1) 0%, transparent 55%), #04080a',
-  howto:    'radial-gradient(ellipse 70% 50% at 30% 80%, rgba(130,80,220,.18) 0%, transparent 60%), radial-gradient(ellipse 40% 40% at 75% 10%, rgba(79,107,255,.12) 0%, transparent 50%), #06050d',
-  details:  'radial-gradient(ellipse 70% 60% at 20% 15%, rgba(220,50,60,.3) 0%, transparent 65%), radial-gradient(ellipse 50% 40% at 80% 85%, rgba(180,30,40,.15) 0%, transparent 60%), #0a0305',
-  before:   'radial-gradient(ellipse 70% 60% at 20% 15%, rgba(220,50,60,.28) 0%, transparent 65%), #0a0305',
-  after:    'radial-gradient(ellipse 60% 50% at 80% 80%, rgba(0,200,100,.14) 0%, transparent 60%), radial-gradient(ellipse 50% 40% at 10% 20%, rgba(79,107,255,.08) 0%, transparent 55%), #04080a',
-  cta:      'linear-gradient(145deg, #08063a 0%, #1a1270 35%, #2d22aa 65%, #4f3fff 100%)',
+  hero:     BG,
+  problem:  '#07000A',
+  solution: `linear-gradient(160deg, #050C2E 0%, #0A1550 40%, #122090 70%, ${ACCENT} 100%)`,
+  before:   '#0A0205',
+  after:    '#00060E',
+  howto:    BG_MUTED,
+  cta:      `linear-gradient(155deg, #030820 0%, #061240 40%, #0A1E80 70%, ${ACCENT} 100%)`,
 }
 
-const LOGO_ICON = '/logo-icon.png'
-
-// ─── Content wrapper ──────────────────────────────────────────
-// paddingBottom=58px clears the progress bar (48px) + breathing room
-const contentEnd: React.CSSProperties = {
-  position: 'relative', zIndex: 2,
-  display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
-  height: '100%', padding: '20px 26px 58px',
-  boxSizing: 'border-box', overflow: 'hidden',
-}
-const contentCenter: React.CSSProperties = {
-  ...contentEnd,
-  justifyContent: 'center',
-}
-
-// ─── Shared sub-components ────────────────────────────────────
-const iconBadge = (bg: string, border: string): React.CSSProperties => ({
-  width: 26, height: 26, borderRadius: 7,
-  background: bg, border,
-  display: 'flex', alignItems: 'center', justifyContent: 'center',
-  flexShrink: 0,
-})
-
-const itemRow = (bg: string, border: string): React.CSSProperties => ({
-  display: 'flex', alignItems: 'flex-start', gap: 10,
-  background: bg, border, borderRadius: 10,
-  padding: '9px 12px', marginBottom: 7, boxSizing: 'border-box',
-})
-
-interface Props {
-  slides: Slide[]
-  heroBg?: string | null
-  heroBgType?: 'image' | 'video'
-  onExport?: () => void
-  topic?: string
-}
-
-function Icon({ name, size = 16, color = BLUE_L }: { name: string; size?: number; color?: string }) {
+// ─── Shared sub-components ─────────────────────────────────────
+function Tag({ text, accent }: { text: string; accent?: string }) {
+  const color = accent ?? 'rgba(244,244,246,0.28)'
   return (
-    <span className="material-icons-round" style={{ fontSize: size, color, lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      {name}
-    </span>
-  )
-}
-
-// Micro tag row — matches reference `.micro` style
-function Tag({ text, type }: { text: string; type?: string }) {
-  const lineColor =
-    type === 'after'  ? 'linear-gradient(to right, rgba(93,255,184,0.6), transparent)' :
-    type === 'before' ? 'linear-gradient(to right, rgba(220,80,80,0.6), transparent)' :
-    type === 'howto'  ? 'linear-gradient(to right, rgba(160,120,255,0.6), transparent)' :
-                        `linear-gradient(to right, rgba(139,159,255,0.6), transparent)`
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-      <div style={{ width: 18, height: 1, background: lineColor, flexShrink: 0 }} />
+    <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 9 }}>
+      <div style={{ width: 16, height: 1.5, background: `linear-gradient(to right, ${color}, transparent)`, flexShrink: 0 }} />
       <span style={{
-        fontSize: 9, fontWeight: 700, fontFamily: FONT_DM,
-        letterSpacing: '2.5px', textTransform: 'uppercase',
-        color: 'rgba(255,255,255,0.35)',
+        fontFamily: F_DM, fontSize: 8.5, fontWeight: 700,
+        letterSpacing: '2.8px', textTransform: 'uppercase', color,
       }}>
         {text}
       </span>
     </div>
+  )
+}
+
+function MonoLabel({ children, color = FG2 }: { children: React.ReactNode; color?: string }) {
+  return (
+    <span style={{
+      fontFamily: 'ui-monospace, "Cascadia Code", Menlo, monospace',
+      fontSize: 9, fontWeight: 500, letterSpacing: '0.5px', color,
+    }}>
+      {children}
+    </span>
   )
 }
 
@@ -146,15 +204,16 @@ function ProgressBar({ index, total }: { index: number; total: number }) {
   return (
     <div style={{
       position: 'absolute', bottom: 0, left: 0, right: 0,
-      padding: '10px 26px 16px', zIndex: 10,
+      padding: '0 24px 14px', zIndex: 10,
       display: 'flex', alignItems: 'center', gap: 10,
     }}>
-      <div style={{ flex: 1, height: 2, borderRadius: 2, overflow: 'hidden', background: 'rgba(255,255,255,0.08)' }}>
-        <div style={{ height: '100%', width: `${pct}%`, borderRadius: 2, background: 'rgba(255,255,255,0.55)', transition: 'width 0.4s cubic-bezier(0.25,0.46,0.45,0.94)' }} />
+      <div style={{ flex: 1, height: 1.5, borderRadius: 2, overflow: 'hidden', background: 'rgba(244,244,246,0.06)' }}>
+        <div style={{
+          height: '100%', width: `${pct}%`, borderRadius: 2,
+          background: `linear-gradient(to right, ${ACCENT}, rgba(139,159,255,0.9))`,
+        }} />
       </div>
-      <span style={{ fontSize: 9, fontFamily: FONT_DM, fontWeight: 500, color: 'rgba(255,255,255,0.22)', letterSpacing: '0.5px' }}>
-        {index + 1}/{total}
-      </span>
+      <MonoLabel color="rgba(244,244,246,0.18)">{index + 1}/{total}</MonoLabel>
     </div>
   )
 }
@@ -162,138 +221,187 @@ function ProgressBar({ index, total }: { index: number; total: number }) {
 function SwipeArrow() {
   return (
     <div style={{
-      position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, zIndex: 9,
+      position: 'absolute', right: 0, top: 0, bottom: 0, width: 40, zIndex: 9,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: 'linear-gradient(to right, transparent, rgba(0,0,0,0.18))',
+      background: 'linear-gradient(to right, transparent, rgba(1,2,14,0.25))',
     }}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-        <path d="M9 6l6 6-6 6" stroke="rgba(255,255,255,0.28)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <ChevronRight size={14} color="rgba(244,244,246,0.22)" strokeWidth={2} />
     </div>
   )
 }
 
-// ─── Decorative backgrounds per slide type ────────────────────
+// Adexra logo lockup
+function AdexraLockup({ mini = false }: { mini?: boolean }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: mini ? 7 : 9 }}>
+      <div style={{
+        width: mini ? 24 : 28, height: mini ? 24 : 28,
+        borderRadius: mini ? 7 : 8,
+        background: `linear-gradient(135deg, ${ACCENT}, #8B9FFF)`,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        flexShrink: 0, overflow: 'hidden',
+        boxShadow: `0 0 14px rgba(51,98,255,0.35)`,
+      }}>
+        <img src="/logo-icon.png" alt="Adexra" style={{ width: mini ? 16 : 20, height: mini ? 16 : 20, objectFit: 'contain' }} />
+      </div>
+      <div>
+        <span style={{ display: 'block', fontFamily: F_DM, fontSize: mini ? 10 : 11, fontWeight: 600, color: 'rgba(244,244,246,0.88)', lineHeight: 1.2 }}>Luan Varela</span>
+        <MonoLabel color="rgba(244,244,246,0.32)">varela.adexra</MonoLabel>
+      </div>
+    </div>
+  )
+}
+
+// Noise texture overlay SVG
+function NoiseOverlay() {
+  return (
+    <div style={{
+      position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
+      opacity: 0.025,
+      backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E")`,
+      backgroundSize: '128px 128px',
+    }} />
+  )
+}
+
+// Minimal grid overlay
+function GridOverlay() {
+  return (
+    <div style={{
+      position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
+      opacity: 0.03,
+      backgroundImage: `linear-gradient(rgba(244,244,246,1) 1px, transparent 1px), linear-gradient(90deg, rgba(244,244,246,1) 1px, transparent 1px)`,
+      backgroundSize: '60px 60px',
+    }} />
+  )
+}
+
+// ─── Decorative canvas per slide type ─────────────────────────
 function SlideCanvas({ type, stat }: { type: string; stat?: string | null }) {
   if (type === 'hero') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 400, height: 400, borderRadius: '50%', background: 'rgba(79,107,255,0.11)', top: -120, right: -140, filter: 'blur(80px)', animation: 'breathe 10s ease-in-out infinite' }} />
+      <GridOverlay />
+      <NoiseOverlay />
+      {/* Accent glow — top right */}
+      <div style={{ position: 'absolute', width: 380, height: 380, borderRadius: '50%', background: `radial-gradient(circle, rgba(51,98,255,0.22) 0%, transparent 70%)`, top: -160, right: -140 }} />
+      {/* Ghost stat watermark */}
       {stat && (
         <div style={{
-          position: 'absolute', right: -12, bottom: 60,
-          fontFamily: FONT_UNBOUNDED, fontWeight: 900, fontSize: 260, lineHeight: 1,
-          color: 'rgba(255,255,255,0.032)', letterSpacing: -16,
+          position: 'absolute', right: -8, bottom: 52,
+          fontFamily: F_UNBOUNDED, fontWeight: 900, fontSize: 220, lineHeight: 1,
+          color: 'rgba(51,98,255,0.04)', letterSpacing: -14,
           userSelect: 'none', pointerEvents: 'none',
         }}>
           {stat}
         </div>
       )}
-      {/* Grid texture via background-image (no SVG pattern ID clash across slides) */}
-      <div style={{
-        position: 'absolute', inset: 0, opacity: 0.028, pointerEvents: 'none',
-        backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M32 0L0 0 0 32' fill='none' stroke='white' stroke-width='.5'/%3E%3C/svg%3E")`,
-      }} />
+      {/* Corner accent dot */}
+      <div style={{ position: 'absolute', top: 20, right: 24, width: 6, height: 6, borderRadius: '50%', background: ACCENT, boxShadow: `0 0 12px ${ACCENT}` }} />
     </div>
   )
 
-  if (type === 'problem' || type === 'details') return (
+  if (type === 'problem') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 280, height: 280, borderRadius: '50%', background: 'rgba(220,50,60,0.16)', top: -60, left: -80, filter: 'blur(60px)' }} />
-      <svg width="420" height="525" style={{ position: 'absolute', inset: 0, opacity: 0.07 }}>
-        <line x1="-100" y1="0" x2="300" y2="525" stroke="#ff4040" strokeWidth="1"/>
-        <line x1="-50"  y1="0" x2="350" y2="525" stroke="#ff4040" strokeWidth=".7"/>
-        <line x1="0"    y1="0" x2="400" y2="525" stroke="#ff4040" strokeWidth=".5"/>
-        <line x1="50"   y1="0" x2="420" y2="525" stroke="#ff4040" strokeWidth=".4"/>
-        <line x1="100"  y1="0" x2="420" y2="475" stroke="#ff4040" strokeWidth=".3"/>
+      <NoiseOverlay />
+      <div style={{ position: 'absolute', width: 300, height: 300, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,59,92,0.18) 0%, transparent 70%)', top: -80, left: -80 }} />
+      {/* Diagonal tension lines */}
+      <svg width="420" height="525" style={{ position: 'absolute', inset: 0, opacity: 0.05 }}>
+        <line x1="-60" y1="0" x2="260" y2="525" stroke={ERR} strokeWidth="1"/>
+        <line x1="0"   y1="0" x2="320" y2="525" stroke={ERR} strokeWidth="0.6"/>
+        <line x1="60"  y1="0" x2="380" y2="525" stroke={ERR} strokeWidth="0.4"/>
       </svg>
-      <div style={{ position: 'absolute', bottom: -10, right: -10, fontFamily: FONT_UNBOUNDED, fontSize: 130, fontWeight: 900, color: 'rgba(180,30,30,0.04)', lineHeight: 1, pointerEvents: 'none', userSelect: 'none', letterSpacing: -4 }}>
-        TRAP
-      </div>
+      <div style={{ position: 'absolute', bottom: -8, right: -8, fontFamily: F_UNBOUNDED, fontSize: 100, fontWeight: 900, color: 'rgba(255,59,92,0.035)', lineHeight: 1, userSelect: 'none', letterSpacing: -4 }}>TRAP</div>
     </div>
   )
 
   if (type === 'solution') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 320, height: 320, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.08)', top: -80, right: -80, animation: 'fl1 11s ease-in-out infinite' }} />
-      <div style={{ position: 'absolute', width: 180, height: 180, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.05)', top: 40, right: 20, animation: 'fl2 9s ease-in-out infinite 0.5s' }} />
-    </div>
-  )
-
-  if (type === 'features') return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 200, height: 200, borderRadius: '50%', background: 'rgba(79,107,255,0.06)', top: -60, left: '50%', marginLeft: -100, filter: 'blur(40px)' }} />
-    </div>
-  )
-
-  if (type === 'results') return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 260, height: 260, borderRadius: '50%', background: 'rgba(0,220,120,0.08)', bottom: -60, right: -60, filter: 'blur(50px)' }} />
+      <NoiseOverlay />
+      {/* Concentric rings */}
+      <div style={{ position: 'absolute', width: 360, height: 360, borderRadius: '50%', border: '1px solid rgba(244,244,246,0.06)', top: -100, right: -100 }} />
+      <div style={{ position: 'absolute', width: 220, height: 220, borderRadius: '50%', border: '1px solid rgba(244,244,246,0.04)', top: 20, right: 20 }} />
     </div>
   )
 
   if (type === 'before') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 260, height: 260, borderRadius: '50%', background: 'rgba(200,40,40,0.14)', top: -60, left: -50, filter: 'blur(60px)' }} />
-      <div style={{ position: 'absolute', bottom: -10, right: -10, fontFamily: FONT_UNBOUNDED, fontSize: 110, fontWeight: 900, color: 'rgba(180,30,30,0.04)', lineHeight: 1, pointerEvents: 'none', userSelect: 'none', letterSpacing: -4 }}>OLD</div>
+      <NoiseOverlay />
+      <div style={{ position: 'absolute', width: 260, height: 260, background: 'radial-gradient(circle, rgba(255,59,92,0.14) 0%, transparent 70%)', top: -60, left: -50 }} />
+      <div style={{ position: 'absolute', bottom: -10, right: -10, fontFamily: F_UNBOUNDED, fontSize: 96, fontWeight: 900, color: 'rgba(255,59,92,0.03)', lineHeight: 1, userSelect: 'none', letterSpacing: -4 }}>OLD</div>
     </div>
   )
 
   if (type === 'after') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 240, height: 240, borderRadius: '50%', background: 'rgba(0,200,100,0.09)', bottom: -40, right: -40, filter: 'blur(55px)', animation: 'fl2 10s ease-in-out infinite' }} />
-      <div style={{ position: 'absolute', width: 180, height: 180, borderRadius: '50%', background: 'rgba(0,200,100,0.06)', top: -20, right: -20, filter: 'blur(40px)', animation: 'fl1 13s ease-in-out infinite' }} />
-      <div style={{ position: 'absolute', bottom: -10, right: -10, fontFamily: FONT_UNBOUNDED, fontSize: 110, fontWeight: 900, color: 'rgba(0,160,80,0.04)', lineHeight: 1, pointerEvents: 'none', userSelect: 'none', letterSpacing: -4 }}>NOW</div>
+      <NoiseOverlay />
+      <div style={{ position: 'absolute', width: 260, height: 260, background: 'radial-gradient(circle, rgba(0,214,143,0.11) 0%, transparent 70%)', bottom: -60, right: -60 }} />
+      <div style={{ position: 'absolute', bottom: -10, right: -10, fontFamily: F_UNBOUNDED, fontSize: 96, fontWeight: 900, color: 'rgba(0,214,143,0.035)', lineHeight: 1, userSelect: 'none', letterSpacing: -4 }}>NOW</div>
     </div>
   )
 
   if (type === 'howto') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 220, height: 220, borderRadius: '50%', background: 'rgba(130,80,220,0.12)', bottom: -30, right: -30, filter: 'blur(55px)' }} />
+      <GridOverlay />
+      <NoiseOverlay />
+      <div style={{ position: 'absolute', width: 240, height: 240, background: `radial-gradient(circle, rgba(51,98,255,0.12) 0%, transparent 70%)`, bottom: -40, right: -40 }} />
     </div>
   )
 
   if (type === 'cta') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 300, height: 300, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.07)', bottom: -80, right: -70 }} />
-      <div style={{ position: 'absolute', width: 190, height: 190, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.05)', bottom: -20, right: -10 }} />
-      <div style={{ position: 'absolute', width: 260, height: 260, borderRadius: '50%', background: 'rgba(79,107,255,0.15)', top: -80, left: -60, filter: 'blur(60px)', animation: 'fl1 12s ease-in-out infinite' }} />
-      <svg style={{ position: 'absolute', top: 24, right: 24, opacity: 0.18 }} width="52" height="52" viewBox="0 0 52 52">
-        <line x1="26" y1="4"  x2="26" y2="48" stroke="white" strokeWidth=".8"/>
-        <line x1="4"  y1="26" x2="48" y2="26" stroke="white" strokeWidth=".8"/>
-        <line x1="10" y1="10" x2="42" y2="42" stroke="white" strokeWidth=".8"/>
-        <line x1="42" y1="10" x2="10" y2="42" stroke="white" strokeWidth=".8"/>
-        <circle cx="26" cy="26" r="3.5" fill="white"/>
+      <NoiseOverlay />
+      {/* Large accent glow */}
+      <div style={{ position: 'absolute', width: 320, height: 320, background: `radial-gradient(circle, rgba(51,98,255,0.3) 0%, transparent 70%)`, top: -80, left: -60 }} />
+      {/* Grid lines */}
+      <GridOverlay />
+      {/* Corner cross */}
+      <svg style={{ position: 'absolute', top: 20, right: 20, opacity: 0.16 }} width="44" height="44" viewBox="0 0 44 44">
+        <line x1="22" y1="2"  x2="22" y2="42" stroke="white" strokeWidth="0.8"/>
+        <line x1="2"  y1="22" x2="42" y2="22" stroke="white" strokeWidth="0.8"/>
+        <circle cx="22" cy="22" r="3" fill="white"/>
       </svg>
+      <div style={{ position: 'absolute', bottom: -80, right: -70, width: 280, height: 280, borderRadius: '50%', border: '1px solid rgba(244,244,246,0.06)' }} />
     </div>
   )
 
   return null
 }
 
-function iconForItem(label: string): string {
-  const l = label.toLowerCase()
-  if (l.includes('meta') || l.includes('google') || l.includes('ads') || l.includes('campaign')) return 'campaign'
-  if (l.includes('creat') || l.includes('video') || l.includes('content')) return 'movie_creation'
-  if (l.includes('report') || l.includes('analyt') || l.includes('data') || l.includes('track')) return 'bar_chart'
-  if (l.includes('land') || l.includes('web') || l.includes('site') || l.includes('page')) return 'web'
-  if (l.includes('strat') || l.includes('funnel') || l.includes('system')) return 'account_tree'
-  if (l.includes('test') || l.includes('scien') || l.includes('optim')) return 'science'
-  if (l.includes('speed') || l.includes('real') || l.includes('fast') || l.includes('auto')) return 'speed'
-  return 'arrow_forward'
+// ─── Content wrapper ──────────────────────────────────────────
+const contentEnd: React.CSSProperties = {
+  position: 'relative', zIndex: 2,
+  display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
+  height: '100%', padding: '22px 24px 56px',
+  boxSizing: 'border-box', overflow: 'hidden',
+}
+const contentCenter: React.CSSProperties = {
+  ...contentEnd, justifyContent: 'center',
 }
 
-// ─── Individual slide content ─────────────────────────────────
+// ─── Props ─────────────────────────────────────────────────────
+interface Props {
+  slides: Slide[]
+  heroBg?: string | null
+  heroBgType?: 'image' | 'video'
+  extraImages?: (string | null)[]  // drive images for other slides
+  onExport?: () => void
+  topic?: string
+}
+
+// ─── Individual slide ──────────────────────────────────────────
 function SlideContent({
-  slide, total, heroBg, heroBgType = 'image', animKey,
+  slide, total, heroBg, heroBgType = 'image', extraImages = [], animKey,
 }: {
   slide: Slide; total: number; heroBg?: string | null
-  heroBgType?: 'image' | 'video'; animKey: number
+  heroBgType?: 'image' | 'video'; extraImages?: (string | null)[]; animKey: number
 }) {
-  const isLast      = slide.type === 'cta'
-  const hasHeroBg   = slide.type === 'hero' && !!heroBg
-  const isHeroVideo = hasHeroBg && heroBgType === 'video'
-  const bg          = SLIDE_BG[slide.type] || SLIDE_BG.features
-  const heroStat    = slide.stat ?? null
+  const isLast    = slide.type === 'cta'
+  const hasHeroBg = slide.type === 'hero' && !!heroBg
+  const isVideo   = hasHeroBg && heroBgType === 'video'
+  const bg        = SLIDE_BG[slide.type] ?? BG
+
+  // Solution slide gets a subtle portrait if available
+  const solutionImg = slide.type === 'solution' && extraImages[0] ? extraImages[0] : null
 
   return (
     <div
@@ -302,181 +410,228 @@ function SlideContent({
         width: 420, height: 525, flexShrink: 0,
         position: 'relative', overflow: 'hidden',
         display: 'flex', flexDirection: 'column',
-        background: (hasHeroBg && !isHeroVideo) ? undefined : bg,
-        ...((hasHeroBg && !isHeroVideo) ? {
+        background: (hasHeroBg && !isVideo) ? 'transparent' : bg,
+        ...((hasHeroBg && !isVideo) ? {
           backgroundImage: `url(${heroBg})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
+          backgroundSize: 'cover', backgroundPosition: 'center',
         } : {}),
       }}
     >
-      {isHeroVideo && (
+      {/* Video hero background */}
+      {isVideo && (
         <video key={heroBg} src={heroBg!} autoPlay loop muted playsInline
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 0 }}
         />
       )}
 
+      {/* Hero bg overlays */}
       {hasHeroBg && (
         <>
           <div style={{
             position: 'absolute', inset: 0, zIndex: 1,
             background: [
-              'linear-gradient(180deg, rgba(3,3,8,0.55) 0%, rgba(3,3,8,0.0) 38%, rgba(3,3,8,0.55) 62%, rgba(3,3,8,0.97) 100%)',
-              'linear-gradient(135deg, rgba(79,107,255,0.18) 0%, transparent 50%)',
+              `linear-gradient(180deg, rgba(1,2,14,0.55) 0%, rgba(1,2,14,0) 35%, rgba(1,2,14,0.55) 60%, rgba(1,2,14,0.97) 100%)`,
+              `linear-gradient(135deg, rgba(51,98,255,0.16) 0%, transparent 50%)`,
             ].join(', '),
           }} />
+          {/* Bottom blur zone */}
           <div style={{
-            position: 'absolute', left: 0, right: 0, bottom: 0, height: '60%', zIndex: 2,
-            backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)',
-            maskImage: 'linear-gradient(to bottom, transparent 0%, black 40%)',
-            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 40%)',
-            background: 'linear-gradient(to bottom, transparent 0%, rgba(3,3,8,0.45) 100%)',
+            position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%', zIndex: 2,
+            backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
+            maskImage: 'linear-gradient(to bottom, transparent 0%, black 45%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 45%)',
+            background: `linear-gradient(to bottom, transparent 0%, rgba(1,2,14,0.5) 100%)`,
             pointerEvents: 'none',
           }} />
         </>
       )}
 
-      <SlideCanvas type={slide.type} stat={heroStat} />
+      <SlideCanvas type={slide.type} stat={slide.stat ?? null} />
 
-      {/* ══ HERO ══ */}
+      {/* ══════════════ HERO ══════════════ */}
       {slide.type === 'hero' && (
         <div key={animKey} className="slide-animate" style={{ ...contentEnd, zIndex: 3 }}>
-          {/* Display number block — like reference S1 */}
-          {heroStat && (
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 10, fontFamily: FONT_DM, fontWeight: 400, color: 'rgba(255,255,255,0.28)', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: 4 }}>
-                {slide.stat_label || 'the number'}
+          {slide.stat && (
+            <div style={{ marginBottom: 18 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4 }}>
+                <span style={{
+                  fontFamily: F_UNBOUNDED, fontWeight: 900, fontSize: 76,
+                  lineHeight: 1, color: FG, letterSpacing: -4,
+                }}>
+                  {slide.stat}
+                </span>
               </div>
-              <div style={{ fontFamily: FONT_UNBOUNDED, fontWeight: 900, fontSize: 72, lineHeight: 1, color: '#fff', marginBottom: 6 }}>
-                {heroStat}
-              </div>
-              <div style={{ width: 32, height: 1.5, background: 'linear-gradient(to right, rgba(139,159,255,0.5), transparent)' }} />
+              <MonoLabel color="rgba(244,244,246,0.38)">{slide.stat_label}</MonoLabel>
+              <div style={{ width: 28, height: 1.5, background: `linear-gradient(to right, ${ACCENT}, transparent)`, marginTop: 8 }} />
             </div>
           )}
 
-          {/* Tag pill — only shown when no stat block */}
-          {!heroStat && (
+          {!slide.stat && (
             <div style={{
               display: 'inline-flex', alignItems: 'center', gap: 7,
-              background: 'rgba(79,107,255,0.22)', border: '1px solid rgba(79,107,255,0.45)',
-              borderRadius: 20, padding: '5px 12px', alignSelf: 'flex-start', marginBottom: 12,
-              backdropFilter: 'blur(10px)',
+              background: ACCENT_S, border: `1px solid ${ACCENT_B}`,
+              borderRadius: 20, padding: '5px 11px', alignSelf: 'flex-start', marginBottom: 12,
             }}>
-              <div style={{ width: 5, height: 5, borderRadius: '50%', background: BLUE_L, boxShadow: `0 0 5px ${BLUE_L}`, flexShrink: 0 }} />
-              <span style={{ fontSize: 9, fontFamily: FONT_DM, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: BLUE_L }}>
-                {slide.tag}
-              </span>
+              <div style={{ width: 5, height: 5, borderRadius: '50%', background: ACCENT, boxShadow: `0 0 6px ${ACCENT}`, flexShrink: 0 }} />
+              <MonoLabel color={`rgba(139,159,255,0.9)`}>{slide.tag}</MonoLabel>
             </div>
           )}
 
-          {/* Micro tag when stat shown */}
-          {heroStat && <Tag text={slide.tag} />}
+          {slide.stat && <Tag text={slide.tag} accent={`rgba(51,98,255,0.7)`} />}
 
-          {/* Headline */}
           <h2 style={{
-            fontFamily: FONT_UNBOUNDED, fontWeight: 700, fontSize: 26,
-            color: '#fff', lineHeight: 1.08, letterSpacing: '-0.5px',
-            marginBottom: 8, whiteSpace: 'pre-line',
-            textShadow: '0 2px 24px rgba(0,0,0,0.7)',
+            fontFamily: F_UNBOUNDED, fontWeight: 700, fontSize: 25,
+            color: FG, lineHeight: 1.1, letterSpacing: '-0.6px',
+            marginBottom: 9, whiteSpace: 'pre-line',
+            textShadow: '0 2px 28px rgba(1,2,14,0.8)',
           }}>
             {slide.heading}
           </h2>
 
           {slide.body && (
-            <p style={{ fontSize: 12.5, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,255,255,0.48)', lineHeight: 1.65, marginBottom: 16 }}>
+            <p style={{
+              fontFamily: F_DM, fontSize: 12, fontWeight: 300,
+              color: 'rgba(244,244,246,0.45)', lineHeight: 1.7, marginBottom: 18,
+            }}>
               {slide.body}
             </p>
           )}
 
-          {/* Logo lockup */}
+          {/* Bottom lockup: author + website tag */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{
-                width: 28, height: 28, borderRadius: '50%',
-                background: 'rgba(255,255,255,0.10)', backdropFilter: 'blur(8px)',
-                border: '1px solid rgba(255,255,255,0.18)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0,
-              }}>
-                <img src={LOGO_ICON} alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
-              </div>
-              <div>
-                <span style={{ display: 'block', fontSize: 11, fontFamily: FONT_DM, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>Luan Varela</span>
-                <span style={{ display: 'block', fontSize: 9, fontFamily: FONT_DM, fontWeight: 400, color: 'rgba(255,255,255,0.36)' }}>L. Varela | Adexra</span>
-              </div>
-            </div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, ...glass, padding: '5px 10px', borderRadius: 16 }}>
-              <div style={{ width: 6, height: 6, borderRadius: '50%', background: GREEN, boxShadow: `0 0 8px rgba(93,255,184,0.8)`, flexShrink: 0 }} />
-              <span style={{ fontSize: 11, fontFamily: FONT_DM, fontWeight: 500, color: 'rgba(255,255,255,0.65)' }}>adexra.com</span>
+            <AdexraLockup />
+            <div style={{
+              display: 'inline-flex', alignItems: 'center', gap: 5,
+              ...glass, padding: '5px 10px', borderRadius: 14,
+            }}>
+              <div style={{ width: 5, height: 5, borderRadius: '50%', background: GREEN, boxShadow: `0 0 6px ${GREEN}`, flexShrink: 0 }} />
+              <MonoLabel color="rgba(244,244,246,0.55)">adexra.com</MonoLabel>
             </div>
           </div>
         </div>
       )}
 
-      {/* ══ PROBLEM / DETAILS ══ */}
-      {(slide.type === 'problem' || slide.type === 'details') && (
+      {/* ══════════════ PROBLEM ══════════════ */}
+      {slide.type === 'problem' && (
         <div key={animKey} className="slide-animate" style={contentEnd}>
-          <Tag text={slide.tag} type="problem" />
-          <h2 style={{ fontFamily: FONT_UNBOUNDED, fontWeight: 700, fontSize: 27, color: '#fff', lineHeight: 1.08, letterSpacing: '-0.5px', marginBottom: 10, whiteSpace: 'pre-line' }}>
+          <Tag text={slide.tag} accent={`rgba(255,59,92,0.65)`} />
+          <h2 style={{
+            fontFamily: F_UNBOUNDED, fontWeight: 700, fontSize: 26,
+            color: FG, lineHeight: 1.1, letterSpacing: '-0.5px',
+            marginBottom: 10, whiteSpace: 'pre-line',
+          }}>
             {slide.heading}
           </h2>
           {slide.body && (
-            <p style={{ fontSize: 12, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,255,255,0.48)', lineHeight: 1.65, marginBottom: 12 }}>
+            <p style={{
+              fontFamily: F_DM, fontSize: 12, fontWeight: 300,
+              color: 'rgba(244,244,246,0.42)', lineHeight: 1.65, marginBottom: 14,
+            }}>
               {slide.body}
             </p>
           )}
-          {/* Pills */}
-          {slide.pills && slide.pills.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap' }}>
+
+          {/* Brand logos if any detected */}
+          {(() => {
+            const allText = [...(slide.pills ?? []), slide.body ?? '', slide.heading ?? '']
+            const logos = detectBrands(allText)
+            if (logos.length === 0) return null
+            return (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                <MonoLabel color="rgba(244,244,246,0.2)">mentioned:</MonoLabel>
+                {logos.map((url, i) => (
+                  <div key={i} style={{
+                    width: 20, height: 20, borderRadius: 6,
+                    background: 'rgba(244,244,246,0.07)',
+                    border: `1px solid ${BORDER}`,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    overflow: 'hidden', flexShrink: 0,
+                  }}>
+                    <img src={url} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }}
+                      onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                  </div>
+                ))}
+              </div>
+            )
+          })()}
+
+          {/* Strikethrough pills */}
+          {slide.pills && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 6px' }}>
               {slide.pills.map((p, i) => (
                 <span key={i} style={{
-                  display: 'inline-block', padding: '6px 12px', margin: '0 5px 7px 0',
-                  border: '1px solid rgba(200,50,50,0.2)', borderRadius: 20,
-                  fontSize: 11, fontFamily: FONT_DM, fontWeight: 500,
-                  color: 'rgba(255,150,150,0.65)',
-                  textDecoration: 'line-through', textDecorationColor: 'rgba(200,50,50,0.4)',
+                  display: 'inline-flex', alignItems: 'center', gap: 5,
+                  padding: '5px 11px',
+                  background: 'rgba(255,59,92,0.06)',
+                  border: '1px solid rgba(255,59,92,0.16)',
+                  borderRadius: 20,
+                  fontFamily: F_DM, fontSize: 10.5, fontWeight: 500,
+                  color: 'rgba(255,130,130,0.65)',
+                  textDecoration: 'line-through',
+                  textDecorationColor: 'rgba(255,59,92,0.35)',
                 }}>
                   {p}
                 </span>
               ))}
             </div>
           )}
-          {/* Items fallback (legacy carousels) */}
-          {!slide.pills && slide.items && (
-            <div>
-              {slide.items.map((item, i) => {
-                const [label, desc] = item.split(' — ')
-                return (
-                  <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', borderBottom: i < slide.items!.length - 1 ? '1px solid rgba(255,255,255,0.07)' : 'none' }}>
-                    <span style={{ color: 'rgba(255,100,100,0.7)', fontSize: 13, lineHeight: 1.4, flexShrink: 0 }}>→</span>
-                    <div>
-                      <span style={{ fontSize: 12, fontFamily: FONT_DM, fontWeight: 600, color: '#fff', display: 'block' }}>{label}</span>
-                      {desc && <span style={{ fontSize: 11, fontFamily: FONT_DM, color: 'rgba(255,255,255,0.35)', display: 'block', marginTop: 1 }}>{desc}</span>}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
         </div>
       )}
 
-      {/* ══ SOLUTION ══ */}
+      {/* ══════════════ SOLUTION ══════════════ */}
       {slide.type === 'solution' && (
         <div key={animKey} className="slide-animate" style={contentCenter}>
-          <Tag text={slide.tag} />
-          <h2 style={{ fontFamily: FONT_UNBOUNDED, fontWeight: 700, fontSize: 29, color: '#fff', lineHeight: 1.08, letterSpacing: '-0.5px', marginBottom: 10, whiteSpace: 'pre-line' }}>
+          {/* Optional portrait photo — top right bleed */}
+          {solutionImg && (
+            <div style={{
+              position: 'absolute', top: 0, right: 0,
+              width: 180, height: 240,
+              maskImage: 'linear-gradient(to bottom, transparent 0%, black 20%, black 60%, transparent 100%), linear-gradient(to left, black 50%, transparent 100%)',
+              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 20%, black 60%, transparent 100%), linear-gradient(to left, black 50%, transparent 100%)',
+              maskComposite: 'intersect',
+              WebkitMaskComposite: 'destination-in',
+              zIndex: 0, pointerEvents: 'none',
+            }}>
+              <img src={solutionImg} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top', opacity: 0.28 }} />
+            </div>
+          )}
+
+          <Tag text={slide.tag} accent={`rgba(139,159,255,0.65)`} />
+          <h2 style={{
+            fontFamily: F_UNBOUNDED, fontWeight: 700, fontSize: 27,
+            color: FG, lineHeight: 1.1, letterSpacing: '-0.5px',
+            marginBottom: 10, whiteSpace: 'pre-line', position: 'relative', zIndex: 2,
+          }}>
             {slide.heading}
           </h2>
           {slide.body && (
-            <p style={{ fontSize: 12.5, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,255,255,0.48)', lineHeight: 1.65, marginBottom: 16 }}>
+            <p style={{
+              fontFamily: F_DM, fontSize: 12, fontWeight: 300,
+              color: 'rgba(244,244,246,0.48)', lineHeight: 1.68, marginBottom: 18,
+              position: 'relative', zIndex: 2,
+            }}>
               {slide.body}
             </p>
           )}
-          <div style={{ width: '100%', height: 1, background: 'linear-gradient(to right, transparent, rgba(255,255,255,0.1), transparent)', marginBottom: 16 }} />
+          <div style={{ width: '100%', height: 1, background: 'linear-gradient(to right, transparent, rgba(244,244,246,0.1), transparent)', marginBottom: 16 }} />
           {slide.quote && (
-            <div style={{ ...glassSol, padding: '14px 18px', borderLeft: '2px solid rgba(139,159,255,0.55)', borderRadius: '0 12px 12px 0', position: 'relative' }}>
-              <div style={{ position: 'absolute', top: -6, left: 14, fontSize: 38, fontFamily: FONT_DM, fontStyle: 'italic', color: 'rgba(139,159,255,0.18)', lineHeight: 1 }}>&ldquo;</div>
-              <p style={{ fontSize: 13, fontFamily: FONT_INSTRUMENT, fontStyle: 'italic', color: 'rgba(255,255,255,0.85)', lineHeight: 1.55, fontWeight: 400 }}>
+            <div style={{
+              ...glassBright,
+              padding: '14px 16px',
+              borderLeft: `2px solid rgba(139,159,255,0.5)`,
+              borderRadius: '0 12px 12px 0',
+              position: 'relative', zIndex: 2,
+            }}>
+              <div style={{
+                position: 'absolute', top: -4, left: 12,
+                fontFamily: F_INSTRUMENT, fontStyle: 'italic',
+                fontSize: 34, color: 'rgba(139,159,255,0.18)', lineHeight: 1,
+              }}>&ldquo;</div>
+              <p style={{
+                fontFamily: F_INSTRUMENT, fontStyle: 'italic',
+                fontSize: 13.5, color: 'rgba(244,244,246,0.88)',
+                lineHeight: 1.55, fontWeight: 400,
+              }}>
                 {slide.quote}
               </p>
             </div>
@@ -484,95 +639,50 @@ function SlideContent({
         </div>
       )}
 
-      {/* ══ FEATURES ══ */}
-      {slide.type === 'features' && (
-        <div key={animKey} className="slide-animate" style={contentEnd}>
-          <Tag text={slide.tag} />
-          <h2 style={{ fontFamily: FONT_UNBOUNDED, fontWeight: 700, fontSize: 24, color: '#fff', lineHeight: 1.1, letterSpacing: '-0.4px', marginBottom: 12, whiteSpace: 'pre-line' }}>
-            {slide.heading}
-          </h2>
-          {slide.items && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {slide.items.map((item, i) => {
-                const [label, desc] = item.split(' — ')
-                return (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, ...glass, padding: '10px 12px' }}>
-                    <div style={iconBadge('rgba(79,107,255,0.2)', '1px solid rgba(79,107,255,0.25)')}>
-                      <Icon name={iconForItem(label)} size={14} color={BLUE_L} />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ fontSize: 12, fontFamily: FONT_DM, fontWeight: 600, color: '#fff', display: 'block' }}>{label}</span>
-                      {desc && <span style={{ fontSize: 11, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,255,255,0.38)', display: 'block', marginTop: 1 }}>{desc}</span>}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ══ RESULTS ══ */}
-      {slide.type === 'results' && (
-        <div key={animKey} className="slide-animate" style={contentEnd}>
-          <Tag text={slide.tag} />
-          <h2 style={{ fontFamily: FONT_UNBOUNDED, fontWeight: 700, fontSize: 24, color: '#fff', lineHeight: 1.1, letterSpacing: '-0.4px', marginBottom: 12 }}>
-            {slide.heading}
-          </h2>
-          {slide.items && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {slide.items.slice(0, 4).map((item, i) => {
-                const [label, desc] = item.split(' — ')
-                const accents = [
-                  'linear-gradient(to right, #4F6BFF, #8B9FFF)',
-                  'linear-gradient(to right, #ff6060, #ff9090)',
-                  'linear-gradient(to right, #5dffb8, #00dc78)',
-                  'linear-gradient(to right, #c4b5fd, #8b9fff)',
-                ]
-                return (
-                  <div key={i} style={{ ...glass, padding: '11px 12px', overflow: 'hidden', position: 'relative' }}>
-                    <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: accents[i % 4] }} />
-                    <div style={{ fontSize: 10, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,255,255,0.4)', marginBottom: 3 }}>{label}</div>
-                    <div style={{ fontSize: 19, fontFamily: FONT_UNBOUNDED, fontWeight: 700, color: '#fff', letterSpacing: '-0.5px' }}>{desc || '—'}</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 2, marginTop: 3 }}>
-                      <Icon name="arrow_upward" size={10} color={GREEN} />
-                      <span style={{ fontSize: 10, fontFamily: FONT_DM, color: GREEN }}>improved</span>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-          {slide.body && (
-            <p style={{ fontSize: 11, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,255,255,0.38)', lineHeight: 1.6, marginTop: 10 }}>
-              {slide.body}
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* ══ BEFORE ══ */}
+      {/* ══════════════ BEFORE ══════════════ */}
       {slide.type === 'before' && (
         <div key={animKey} className="slide-animate" style={contentEnd}>
-          <Tag text={slide.tag} type="before" />
-          <h2 style={{ fontFamily: FONT_UNBOUNDED, fontWeight: 700, fontSize: 24, color: '#fff', lineHeight: 1.1, letterSpacing: '-0.4px', marginBottom: 8, whiteSpace: 'pre-line' }}>
+          <Tag text={slide.tag} accent={`rgba(255,59,92,0.6)`} />
+          <h2 style={{
+            fontFamily: F_UNBOUNDED, fontWeight: 700, fontSize: 24,
+            color: FG, lineHeight: 1.1, letterSpacing: '-0.4px',
+            marginBottom: 8, whiteSpace: 'pre-line',
+          }}>
             {slide.heading}
           </h2>
           {slide.body && (
-            <p style={{ fontSize: 11, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,180,180,0.55)', lineHeight: 1.5, marginBottom: 12 }}>
+            <p style={{
+              fontFamily: F_DM, fontSize: 11, fontWeight: 300,
+              color: 'rgba(255,180,180,0.5)', lineHeight: 1.55, marginBottom: 12,
+            }}>
               {slide.body}
             </p>
           )}
-          {slide.before && slide.before.map((item, i) => {
+          {slide.before?.map((item, i) => {
             const [label, consequence] = item.split(' — ')
+            const logo = brandLogo(item)
             return (
-              <div key={i} style={itemRow('rgba(180,30,30,0.07)', '1px solid rgba(180,30,30,0.18)')}>
-                <div style={iconBadge('rgba(180,30,30,0.18)', '1px solid rgba(180,30,30,0.28)')}>
-                  <Icon name="close" size={13} color="rgba(255,120,120,0.9)" />
+              <div key={i} style={{
+                display: 'flex', alignItems: 'flex-start', gap: 10,
+                background: 'rgba(255,59,92,0.05)',
+                border: '1px solid rgba(255,59,92,0.14)',
+                borderRadius: 10, padding: '9px 12px', marginBottom: 7,
+                boxSizing: 'border-box',
+              }}>
+                <div style={{
+                  width: 24, height: 24, borderRadius: 7,
+                  background: 'rgba(255,59,92,0.15)',
+                  border: '1px solid rgba(255,59,92,0.25)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                }}>
+                  {logo
+                    ? <img src={logo} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                    : <X size={12} color="rgba(255,120,120,0.9)" strokeWidth={2.5} />
+                  }
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: 12, fontFamily: FONT_DM, fontWeight: 600, color: 'rgba(255,255,255,0.88)', display: 'block', lineHeight: 1.35 }}>{label}</span>
-                  {consequence && <span style={{ fontSize: 11, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,120,120,0.55)', display: 'block', marginTop: 2, lineHeight: 1.35 }}>{consequence}</span>}
+                  <span style={{ fontFamily: F_DM, fontSize: 12, fontWeight: 600, color: 'rgba(244,244,246,0.88)', display: 'block', lineHeight: 1.35 }}>{label}</span>
+                  {consequence && <span style={{ fontFamily: F_DM, fontSize: 10.5, fontWeight: 300, color: 'rgba(255,120,120,0.5)', display: 'block', marginTop: 2, lineHeight: 1.35 }}>{consequence}</span>}
                 </div>
               </div>
             )
@@ -580,28 +690,50 @@ function SlideContent({
         </div>
       )}
 
-      {/* ══ AFTER ══ */}
+      {/* ══════════════ AFTER ══════════════ */}
       {slide.type === 'after' && (
         <div key={animKey} className="slide-animate" style={contentEnd}>
-          <Tag text={slide.tag} type="after" />
-          <h2 style={{ fontFamily: FONT_UNBOUNDED, fontWeight: 700, fontSize: 24, color: '#fff', lineHeight: 1.1, letterSpacing: '-0.4px', marginBottom: 8, whiteSpace: 'pre-line' }}>
+          <Tag text={slide.tag} accent={`rgba(0,214,143,0.6)`} />
+          <h2 style={{
+            fontFamily: F_UNBOUNDED, fontWeight: 700, fontSize: 24,
+            color: FG, lineHeight: 1.1, letterSpacing: '-0.4px',
+            marginBottom: 8, whiteSpace: 'pre-line',
+          }}>
             {slide.heading}
           </h2>
           {slide.body && (
-            <p style={{ fontSize: 11, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(93,255,184,0.55)', lineHeight: 1.5, marginBottom: 12 }}>
+            <p style={{
+              fontFamily: F_DM, fontSize: 11, fontWeight: 300,
+              color: 'rgba(0,214,143,0.5)', lineHeight: 1.55, marginBottom: 12,
+            }}>
               {slide.body}
             </p>
           )}
-          {slide.after && slide.after.map((item, i) => {
+          {slide.after?.map((item, i) => {
             const [label, outcome] = item.split(' — ')
+            const logo = brandLogo(item)
             return (
-              <div key={i} style={itemRow('rgba(0,160,80,0.07)', '1px solid rgba(0,200,100,0.16)')}>
-                <div style={iconBadge('rgba(93,255,184,0.14)', '1px solid rgba(93,255,184,0.25)')}>
-                  <Icon name="check" size={13} color="#5dffb8" />
+              <div key={i} style={{
+                display: 'flex', alignItems: 'flex-start', gap: 10,
+                background: 'rgba(0,214,143,0.05)',
+                border: '1px solid rgba(0,214,143,0.14)',
+                borderRadius: 10, padding: '9px 12px', marginBottom: 7,
+                boxSizing: 'border-box',
+              }}>
+                <div style={{
+                  width: 24, height: 24, borderRadius: 7,
+                  background: 'rgba(0,214,143,0.12)',
+                  border: '1px solid rgba(0,214,143,0.22)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                }}>
+                  {logo
+                    ? <img src={logo} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                    : <Check size={12} color={GREEN} strokeWidth={2.5} />
+                  }
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: 12, fontFamily: FONT_DM, fontWeight: 600, color: 'rgba(255,255,255,0.88)', display: 'block', lineHeight: 1.35 }}>{label}</span>
-                  {outcome && <span style={{ fontSize: 11, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(93,255,184,0.6)', display: 'block', marginTop: 2, lineHeight: 1.35 }}>{outcome}</span>}
+                  <span style={{ fontFamily: F_DM, fontSize: 12, fontWeight: 600, color: 'rgba(244,244,246,0.88)', display: 'block', lineHeight: 1.35 }}>{label}</span>
+                  {outcome && <span style={{ fontFamily: F_DM, fontSize: 10.5, fontWeight: 300, color: 'rgba(0,214,143,0.55)', display: 'block', marginTop: 2, lineHeight: 1.35 }}>{outcome}</span>}
                 </div>
               </div>
             )
@@ -609,98 +741,135 @@ function SlideContent({
         </div>
       )}
 
-      {/* ══ HOWTO ══ */}
+      {/* ══════════════ HOWTO ══════════════ */}
       {slide.type === 'howto' && (
         <div key={animKey} className="slide-animate" style={contentEnd}>
-          <Tag text={slide.tag} type="howto" />
-          <h2 style={{ fontFamily: FONT_UNBOUNDED, fontWeight: 700, fontSize: 24, color: '#fff', lineHeight: 1.1, letterSpacing: '-0.4px', marginBottom: 8, whiteSpace: 'pre-line' }}>
+          <Tag text={slide.tag} accent={`rgba(51,98,255,0.65)`} />
+          <h2 style={{
+            fontFamily: F_UNBOUNDED, fontWeight: 700, fontSize: 24,
+            color: FG, lineHeight: 1.1, letterSpacing: '-0.4px',
+            marginBottom: 8, whiteSpace: 'pre-line',
+          }}>
             {slide.heading}
           </h2>
           {slide.body && (
-            <p style={{ fontSize: 11, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,255,255,0.4)', lineHeight: 1.55, marginBottom: 12 }}>
+            <p style={{
+              fontFamily: F_DM, fontSize: 11, fontWeight: 300,
+              color: 'rgba(244,244,246,0.38)', lineHeight: 1.55, marginBottom: 14,
+            }}>
               {slide.body}
             </p>
           )}
-          {slide.steps && slide.steps.map((step, i) => {
-            const stepIcons = ['phone_in_talk', 'build_circle', 'rocket_launch']
+          {slide.steps?.map((step, i) => {
+            const ItemIcon = [Zap, Settings, ArrowUpRight][i] ?? ArrowRight
+            const stepBrands = detectBrands([step.title, step.desc])
             return (
-              <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 8, padding: '10px 12px', borderRadius: 12, ...glass }}>
-                <span style={{ fontFamily: FONT_UNBOUNDED, fontSize: 16, fontWeight: 900, lineHeight: 1.4, letterSpacing: '-1px', minWidth: 24, flexShrink: 0, color: 'rgba(139,159,255,0.65)' }}>
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: 12, fontFamily: FONT_DM, fontWeight: 600, color: '#fff', display: 'block' }}>{step.title}</span>
-                  <span style={{ fontSize: 11, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,255,255,0.4)', display: 'block', marginTop: 2, lineHeight: 1.45 }}>{step.desc}</span>
+              <div key={i} style={{
+                display: 'flex', alignItems: 'flex-start', gap: 12,
+                marginBottom: 8, padding: '10px 12px',
+                borderRadius: 12, ...glass,
+              }}>
+                {/* Step number */}
+                <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+                  <span style={{
+                    fontFamily: 'ui-monospace, Menlo, monospace',
+                    fontSize: 15, fontWeight: 700, lineHeight: 1.3,
+                    color: ACCENT, letterSpacing: '-1px',
+                  }}>
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
                 </div>
-                <span className="material-icons-round" style={{ fontSize: 15, color: 'rgba(255,255,255,0.2)', flexShrink: 0, paddingTop: 2 }}>
-                  {stepIcons[i] || 'check_circle'}
-                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
+                    <span style={{ fontFamily: F_DM, fontSize: 12, fontWeight: 600, color: FG }}>{step.title}</span>
+                    {stepBrands[0] && (
+                      <img src={stepBrands[0]} alt="" style={{ width: 14, height: 14, objectFit: 'contain', borderRadius: 3, flexShrink: 0 }}
+                        onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                    )}
+                  </div>
+                  <span style={{ fontFamily: F_DM, fontSize: 10.5, fontWeight: 300, color: 'rgba(244,244,246,0.38)', display: 'block', lineHeight: 1.5 }}>{step.desc}</span>
+                </div>
+                <ItemIcon size={14} color="rgba(244,244,246,0.18)" strokeWidth={1.5} />
               </div>
             )
           })}
         </div>
       )}
 
-      {/* ══ CTA ══ */}
+      {/* ══════════════ CTA ══════════════ */}
       {slide.type === 'cta' && (
         <div key={animKey} className="slide-animate" style={contentCenter}>
-          {/* Logo row */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 28 }}>
-            <div style={{
-              width: 28, height: 28, borderRadius: '50%',
-              background: 'linear-gradient(135deg, #4F6BFF, #8B9FFF)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 0 18px rgba(79,107,255,0.4)', flexShrink: 0, overflow: 'hidden',
-            }}>
-              <img src={LOGO_ICON} alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
-            </div>
-            <span style={{ fontSize: 10, fontFamily: FONT_DM, fontWeight: 400, color: 'rgba(255,255,255,0.45)', letterSpacing: '0.3px' }}>
-              L. Varela · Adexra
-            </span>
+          {/* Author row */}
+          <div style={{ marginBottom: 26 }}>
+            <AdexraLockup />
           </div>
 
-          <Tag text={slide.tag} />
-          <h2 style={{ fontFamily: FONT_UNBOUNDED, fontWeight: 700, fontSize: 30, color: '#fff', lineHeight: 1.08, letterSpacing: '-0.5px', marginBottom: 12, whiteSpace: 'pre-line' }}>
+          <Tag text={slide.tag} accent={`rgba(139,159,255,0.65)`} />
+          <h2 style={{
+            fontFamily: F_UNBOUNDED, fontWeight: 700, fontSize: 28,
+            color: FG, lineHeight: 1.08, letterSpacing: '-0.6px',
+            marginBottom: 12, whiteSpace: 'pre-line',
+          }}>
             {slide.heading}
           </h2>
           {slide.body && (
-            <p style={{ fontSize: 12, fontFamily: FONT_DM, fontWeight: 300, color: 'rgba(255,255,255,0.55)', lineHeight: 1.65, marginBottom: 16 }}>
+            <p style={{
+              fontFamily: F_DM, fontSize: 12, fontWeight: 300,
+              color: 'rgba(244,244,246,0.5)', lineHeight: 1.68, marginBottom: 18,
+            }}>
               {slide.body}
             </p>
           )}
 
-          <div style={{ width: '100%', height: 1, background: 'linear-gradient(to right, transparent, rgba(255,255,255,0.08), transparent)', marginBottom: 14 }} />
+          <div style={{ width: '100%', height: 1, background: 'linear-gradient(to right, transparent, rgba(244,244,246,0.08), transparent)', marginBottom: 16 }} />
 
-          {/* Check card */}
-          <div style={{ ...glass, padding: '12px 14px', marginBottom: 12 }}>
+          {/* Social proof card */}
+          <div style={{ ...glassBright, padding: '12px 14px', marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <span className="material-icons-round" style={{ fontSize: 14, color: BLUE_L }}>calendar_today</span>
-              <span style={{ fontSize: 12, fontFamily: FONT_DM, color: 'rgba(255,255,255,0.6)' }}>Free 30-min strategy call</span>
+              <div style={{
+                width: 22, height: 22, borderRadius: 6,
+                background: ACCENT_S, border: `1px solid ${ACCENT_B}`,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+              }}>
+                <Calendar size={11} color={`rgba(139,159,255,0.9)`} strokeWidth={2} />
+              </div>
+              <span style={{ fontFamily: F_DM, fontSize: 11.5, color: 'rgba(244,244,246,0.62)' }}>Free 30-min strategy call</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="material-icons-round" style={{ fontSize: 14, color: GREEN }}>check_circle</span>
-              <span style={{ fontSize: 12, fontFamily: FONT_DM, color: 'rgba(255,255,255,0.6)' }}>No commitment required</span>
+              <div style={{
+                width: 22, height: 22, borderRadius: 6,
+                background: 'rgba(0,214,143,0.1)', border: '1px solid rgba(0,214,143,0.2)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+              }}>
+                <Check size={11} color={GREEN} strokeWidth={2.5} />
+              </div>
+              <span style={{ fontFamily: F_DM, fontSize: 11.5, color: 'rgba(244,244,246,0.62)' }}>No commitment required</span>
             </div>
           </div>
 
-          {/* Buttons */}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {/* CTA buttons */}
+          <div style={{ display: 'flex', gap: 8 }}>
             <div style={{
-              flex: '1 1 150px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              gap: 6, padding: '11px 16px', background: '#fff', borderRadius: 22, cursor: 'pointer',
+              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              gap: 6, padding: '12px 16px',
+              background: FG, borderRadius: 22, cursor: 'pointer',
+              overflow: 'hidden',
             }}>
-              <span style={{ fontSize: 12, fontFamily: FONT_DM, fontWeight: 600, color: '#0d1440', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {slide.cta || 'Start the shift'}
+              <span style={{
+                fontFamily: F_DM, fontSize: 12, fontWeight: 700,
+                color: BG, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+              }}>
+                {slide.cta || 'Start the conversation →'}
               </span>
-              <span className="material-icons-round" style={{ fontSize: 14, color: '#0d1440', flexShrink: 0 }}>arrow_forward</span>
+              <ArrowRight size={13} color={BG} strokeWidth={2.5} />
             </div>
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              gap: 6, padding: '11px 14px',
-              border: '1px solid rgba(255,255,255,0.15)', borderRadius: 22, cursor: 'pointer', flexShrink: 0,
+              gap: 5, padding: '12px 13px',
+              border: `1px solid ${BORDER_S}`, borderRadius: 22, cursor: 'pointer', flexShrink: 0,
             }}>
-              <span className="material-icons-round" style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)' }}>language</span>
-              <span style={{ fontSize: 11, fontFamily: FONT_DM, color: 'rgba(255,255,255,0.5)', whiteSpace: 'nowrap' }}>adexra.com</span>
+              <Globe size={12} color="rgba(244,244,246,0.45)" strokeWidth={1.5} />
+              <MonoLabel color="rgba(244,244,246,0.45)">adexra.com</MonoLabel>
             </div>
           </div>
         </div>
@@ -712,14 +881,13 @@ function SlideContent({
   )
 }
 
-// ─── Main carousel component ──────────────────────────────────
-export default function CarouselPreview({ slides, heroBg, heroBgType = 'image', onExport, topic }: Props) {
-  const [current, setCurrent] = useState(0)
-  const [animKey, setAnimKey] = useState(0)
+// ─── Main component ────────────────────────────────────────────
+export default function CarouselPreview({ slides, heroBg, heroBgType = 'image', extraImages = [], onExport, topic }: Props) {
+  const [current, setCurrent]   = useState(0)
+  const [animKey, setAnimKey]   = useState(0)
   const [downloading, setDownloading] = useState(false)
-  const startX   = useRef(0)
-  const dragging = useRef(false)
-  const offsetRef = useRef(0)
+  const startX    = useRef(0)
+  const dragging  = useRef(false)
   const trackRef  = useRef<HTMLDivElement>(null)
 
   async function handleDownload() {
@@ -738,112 +906,124 @@ export default function CarouselPreview({ slides, heroBg, heroBgType = 'image', 
     setCurrent(next)
     setAnimKey(k => k + 1)
     if (trackRef.current) {
-      trackRef.current.style.transition = 'transform 0.38s cubic-bezier(0.25,0.46,0.45,0.94)'
+      trackRef.current.style.transition = 'none'
       trackRef.current.style.transform  = `translateX(${-next * 420}px)`
     }
   }
 
+  function onPointerDown(e: React.PointerEvent) {
+    startX.current = e.clientX
+    dragging.current = true
+  }
+
+  function onPointerUp(e: React.PointerEvent) {
+    if (!dragging.current) return
+    dragging.current = false
+    const dx = e.clientX - startX.current
+    if (Math.abs(dx) > 48) goTo(current + (dx < 0 ? 1 : -1))
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <div style={{
-        width: 420, background: '#0a0a10', borderRadius: 20, overflow: 'hidden',
-        boxShadow: '0 40px 120px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.07)',
-        fontFamily: FONT_DM,
-      }}>
-        {/* IG Header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'rgba(255,255,255,0.025)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-          <div style={{
-            width: 32, height: 32, borderRadius: '50%',
-            background: 'linear-gradient(135deg, #4F6BFF, #8B9FFF)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 0 20px rgba(79,107,255,0.35)', flexShrink: 0, overflow: 'hidden',
-          }}>
-            <img src={LOGO_ICON} alt="A" style={{ width: 22, height: 22, objectFit: 'contain' }} />
-          </div>
-          <div>
-            <div style={{ fontSize: 12, fontFamily: FONT_DM, fontWeight: 600, color: '#fff' }}>adexra.advertising</div>
-            <div style={{ fontSize: 10, fontFamily: FONT_DM, color: 'rgba(255,255,255,0.32)' }}>L. Varela | Adexra</div>
-          </div>
-          <div style={{ marginLeft: 'auto', color: 'rgba(255,255,255,0.28)', fontSize: 16, letterSpacing: 1 }}>···</div>
-        </div>
-
-        {/* Viewport — explicit 525px height so slides resolve height: 100% correctly */}
+      {/* Carousel frame */}
+      <div
+        style={{
+          width: 420, borderRadius: 20, overflow: 'hidden',
+          background: BG, userSelect: 'none',
+          boxShadow: `0 32px 80px rgba(1,2,14,0.7), 0 0 0 1px ${BORDER}`,
+          cursor: 'grab',
+        }}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerLeave={onPointerUp}
+      >
         <div
-          style={{ width: 420, height: 525, overflow: 'hidden', position: 'relative', cursor: 'grab' }}
-          onMouseDown={e => { dragging.current = true; startX.current = e.clientX; if (trackRef.current) trackRef.current.style.transition = 'none' }}
-          onMouseMove={e => { if (!dragging.current || !trackRef.current) return; offsetRef.current = e.clientX - startX.current; trackRef.current.style.transform = `translateX(${-current * 420 + offsetRef.current}px)` }}
-          onMouseUp={() => { if (!dragging.current) return; dragging.current = false; if (offsetRef.current < -60) goTo(current + 1); else if (offsetRef.current > 60) goTo(current - 1); else goTo(current); offsetRef.current = 0 }}
-          onMouseLeave={() => { if (dragging.current) { dragging.current = false; goTo(current); offsetRef.current = 0 } }}
-          onTouchStart={e => { startX.current = e.touches[0].clientX; if (trackRef.current) trackRef.current.style.transition = 'none' }}
-          onTouchMove={e => { if (!trackRef.current) return; offsetRef.current = e.touches[0].clientX - startX.current; trackRef.current.style.transform = `translateX(${-current * 420 + offsetRef.current}px)` }}
-          onTouchEnd={() => { if (offsetRef.current < -60) goTo(current + 1); else if (offsetRef.current > 60) goTo(current - 1); else goTo(current); offsetRef.current = 0 }}
+          ref={trackRef}
+          style={{ display: 'flex', width: `${slides.length * 420}px`, willChange: 'transform' }}
         >
-          <div ref={trackRef} style={{ display: 'flex', height: '100%', transform: 'translateX(0)', willChange: 'transform' }}>
-            {slides.map((slide, i) => (
-              <SlideContent
-                key={i}
-                slide={slide}
-                total={slides.length}
-                heroBg={i === 0 ? heroBg : null}
-                heroBgType={heroBgType}
-                animKey={i === current ? animKey : 0}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Dots */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '8px 0 5px', background: 'rgba(255,255,255,0.02)' }}>
-          {slides.map((_, i) => (
-            <div
-              key={i}
-              onClick={() => goTo(i)}
-              style={{
-                height: 5, borderRadius: 3, cursor: 'pointer',
-                width: i === current ? 16 : 5,
-                background: i === current ? BLUE : 'rgba(255,255,255,0.15)',
-                transition: 'all 0.3s cubic-bezier(0.25,0.46,0.45,0.94)',
-              }}
+          {slides.map((slide, i) => (
+            <SlideContent
+              key={slide.index}
+              slide={slide}
+              total={slides.length}
+              heroBg={heroBg}
+              heroBgType={heroBgType}
+              extraImages={extraImages}
+              animKey={animKey}
             />
           ))}
         </div>
-
-        {/* IG Actions */}
-        <div style={{ display: 'flex', gap: 14, padding: '8px 14px 4px', background: 'rgba(255,255,255,0.02)' }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ opacity: 0.38 }}><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ opacity: 0.38 }}><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ opacity: 0.38 }}><path d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-          <svg style={{ marginLeft: 'auto', opacity: 0.38 }} width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-        </div>
-
-        {/* Caption */}
-        <div style={{ padding: '6px 14px 14px', background: 'rgba(255,255,255,0.015)' }}>
-          <p style={{ fontSize: 11, fontFamily: FONT_DM, color: 'rgba(255,255,255,0.45)', lineHeight: 1.5 }}>
-            <strong style={{ color: '#fff' }}>adexra.advertising</strong>{' '}
-            {slides[0]?.body || 'Swipe through the carousel.'}
-          </p>
-          <small style={{ fontSize: 10, fontFamily: FONT_DM, color: 'rgba(255,255,255,0.2)', display: 'block', marginTop: 4 }}>2 HOURS AGO</small>
-        </div>
       </div>
 
-      <button
-        onClick={handleDownload}
-        disabled={downloading}
-        style={{
-          marginTop: 18, display: 'flex', alignItems: 'center', gap: 8,
-          padding: '13px 28px',
-          background: downloading ? 'rgba(79,107,255,0.4)' : BLUE,
-          color: '#fff', border: 'none', borderRadius: 28,
-          cursor: downloading ? 'wait' : 'pointer',
-          fontSize: 13, fontFamily: FONT_DM, fontWeight: 600,
-          boxShadow: downloading ? 'none' : `0 8px 28px ${BLUE}44`,
-          transition: 'all 0.15s',
-        }}
-        onMouseEnter={e => { if (!downloading) (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)' }}
-        onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(0)' }}
-      >
-        {downloading ? 'Exporting…' : `↓ Download ${slides.length} slides`}
-      </button>
+      {/* Dot indicators */}
+      <div style={{ display: 'flex', gap: 5, marginTop: 14, marginBottom: 12 }}>
+        {slides.map((_, i) => (
+          <div
+            key={i}
+            onClick={() => goTo(i)}
+            style={{
+              width: i === current ? 18 : 5, height: 5, borderRadius: 3,
+              background: i === current ? ACCENT : 'rgba(244,244,246,0.15)',
+              cursor: 'pointer', transition: 'all 0.3s ease',
+              boxShadow: i === current ? `0 0 8px ${ACCENT}55` : 'none',
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Nav controls */}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <button
+          onClick={() => goTo(current - 1)}
+          disabled={current === 0}
+          style={{
+            width: 36, height: 36, borderRadius: 10,
+            background: current === 0 ? 'rgba(244,244,246,0.04)' : 'rgba(244,244,246,0.08)',
+            border: `1px solid ${BORDER}`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            cursor: current === 0 ? 'default' : 'pointer', transition: 'all 0.15s',
+          }}
+        >
+          <ChevronRight size={16} color={current === 0 ? 'rgba(244,244,246,0.2)' : 'rgba(244,244,246,0.6)'} style={{ transform: 'rotate(180deg)' }} />
+        </button>
+
+        <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 10, color: FG2, letterSpacing: '1px' }}>
+          {String(current + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+        </span>
+
+        <button
+          onClick={() => goTo(current + 1)}
+          disabled={current === slides.length - 1}
+          style={{
+            width: 36, height: 36, borderRadius: 10,
+            background: current === slides.length - 1 ? 'rgba(244,244,246,0.04)' : 'rgba(244,244,246,0.08)',
+            border: `1px solid ${BORDER}`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            cursor: current === slides.length - 1 ? 'default' : 'pointer', transition: 'all 0.15s',
+          }}
+        >
+          <ChevronRight size={16} color={current === slides.length - 1 ? 'rgba(244,244,246,0.2)' : 'rgba(244,244,246,0.6)'} />
+        </button>
+
+        <div style={{ width: 1, height: 20, background: BORDER, margin: '0 4px' }} />
+
+        <button
+          onClick={handleDownload}
+          disabled={downloading}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 6,
+            padding: '8px 14px', borderRadius: 10,
+            background: downloading ? 'rgba(244,244,246,0.04)' : ACCENT_S,
+            border: `1px solid ${downloading ? BORDER : ACCENT_B}`,
+            cursor: downloading ? 'default' : 'pointer', transition: 'all 0.15s',
+          }}
+        >
+          <ExternalLink size={13} color={downloading ? FG2 : `rgba(139,159,255,0.9)`} strokeWidth={2} />
+          <MonoLabel color={downloading ? FG2 : `rgba(139,159,255,0.9)`}>
+            {downloading ? 'saving…' : 'export png'}
+          </MonoLabel>
+        </button>
+      </div>
     </div>
   )
 }
