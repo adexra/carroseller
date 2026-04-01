@@ -17,7 +17,7 @@ export async function GET() {
     const drive = google.drive({ version: 'v3', auth })
 
     const res = await drive.files.list({
-      q: `'${process.env.GOOGLE_DRIVE_FOLDER_ID}' in parents and mimeType contains 'image/' and trashed = false`,
+      q: `'${process.env.GOOGLE_DRIVE_FOLDER_ID}' in parents and (mimeType contains 'image/' or mimeType contains 'video/') and trashed = false`,
       fields: 'files(id, name, mimeType, thumbnailLink, webContentLink)',
       orderBy: 'modifiedTime desc',
       pageSize: 50,
@@ -29,6 +29,7 @@ export async function GET() {
       id: f.id,
       name: f.name,
       mimeType: f.mimeType,
+      type: f.mimeType?.startsWith('video/') ? 'video' : 'image',
       thumbnail: f.thumbnailLink?.replace('=s220', '=s400') || null,
       downloadUrl: `https://drive.google.com/uc?export=download&id=${f.id}`,
     }))

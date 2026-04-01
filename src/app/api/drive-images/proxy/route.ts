@@ -13,11 +13,33 @@ function getServiceAccountClient() {
 
 export async function GET(req: NextRequest) {
   const fileId = req.nextUrl.searchParams.get('id')
+  const mode   = req.nextUrl.searchParams.get('mode') // 'url' = return signed URL, default = base64
   if (!fileId) return NextResponse.json({ error: 'id required' }, { status: 400 })
 
   try {
     const auth = getServiceAccountClient()
     const drive = google.drive({ version: 'v3', auth })
+
+    // For videos, return a proxied stream rather than base64 (too large)
+    if (mode === 'stream') {
+      const meta = await drive.files.get({ fileId, fields: 'mimeType', supportsAllDrives: true })
+      const contentType = meta.data.mimeType || 'video/mp4'
+
+      const token = await (auth as import('google-auth-library').GoogleAuth).getAccessToken()
+      const driveStreamUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&supportsAllDrives=true`
+
+      const upstream = await fetch(driveStreamUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+
+      return new NextResponse(upstream.body, {
+        status: 200,
+        headers: {
+          'Content-Type': contentType,
+          'Cache-Control': 'public, max-age=3600',
+        },
+      })
+    }
 
     const res = await drive.files.get(
       { fileId, alt: 'media', supportsAllDrives: true },
@@ -31,7 +53,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ base64, contentType })
   } catch (err: unknown) {
     console.error('Proxy error:', err)
-    const message = err instanceof Error ? err.message : 'Failed to fetch image'
+    const message = err instanceof Error ? err.message : 'Failed to fetch file'
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }

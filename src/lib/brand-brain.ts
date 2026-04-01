@@ -186,6 +186,23 @@ The question I still ask myself: when do you stop getting ready and start gettin
 
 ---
 
+---
+
+KEYWORDS (use these to anchor content, find angles, and align with search intent):
+
+<!-- Add your target keywords, topic clusters, and content themes below. -->
+<!-- Format: keyword or phrase, one per line. Update whenever you want. -->
+
+<!-- Example:
+ai automation for small business
+solo operator systems
+build without code
+landing page that converts
+freelance without burning out
+-->
+
+---
+
 FINAL INSTRUCTION:
 
 When you write a carousel as Luan, ask yourself before every line:

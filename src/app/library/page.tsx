@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
 import type { Carousel } from '@/lib/supabase'
+import { useSlideCapture } from '@/hooks/useSlideCapture'
 
 const CarouselPreview = dynamic(() => import('@/components/CarouselPreview'), { ssr: false })
 const PublishPanel    = dynamic(() => import('@/components/PublishPanel'), { ssr: false })
@@ -12,6 +13,9 @@ export default function LibraryPage() {
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<Carousel | null>(null)
   const [publishOpen, setPublishOpen] = useState(false)
+  const [capturedImages, setCapturedImages] = useState<string[]>([])
+  const [capturing, setCapturing] = useState(false)
+  const { captureSlides } = useSlideCapture()
 
   useEffect(() => {
     fetch('/api/carousel')
@@ -107,12 +111,27 @@ export default function LibraryPage() {
                 </div>
               </div>
               <button
-                onClick={() => setPublishOpen(true)}
+                onClick={async () => {
+                  if (!selected) return
+                  setCapturing(true)
+                  try {
+                    const imgs = await captureSlides(selected.slides.length)
+                    setCapturedImages(imgs)
+                    setPublishOpen(true)
+                  } catch (e) {
+                    console.error('Capture failed:', e)
+                  } finally {
+                    setCapturing(false)
+                  }
+                }}
+                disabled={capturing}
                 className="publish-btn"
-                style={{ marginBottom: 32 }}
+                style={{ marginBottom: 32, opacity: capturing ? 0.6 : 1 }}
               >
-                <span className="material-icons-round">send</span>
-                Publish to Instagram
+                <span className="material-icons-round" style={{ animation: capturing ? 'spin 1s linear infinite' : 'none' }}>
+                  {capturing ? 'sync' : 'send'}
+                </span>
+                {capturing ? 'Preparing slides…' : 'Publish to Instagram'}
               </button>
             </>
           )}
@@ -121,6 +140,7 @@ export default function LibraryPage() {
             isOpen={publishOpen}
             onClose={() => setPublishOpen(false)}
             slides={selected?.slides ?? []}
+            capturedImages={capturedImages}
             initialCaption={selected?.caption ?? ''}
             initialHashtags={selected?.hashtags ?? []}
             slideCount={selected?.slides?.length ?? 0}

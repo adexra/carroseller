@@ -59,7 +59,6 @@ const ERR      = '#FF3B5C'
 const GREEN    = '#00D68F'
 
 // ─── Brandfetch logo resolver ──────────────────────────────────
-// Returns a CDN logo URL if a known brand is detected in the text
 function brandLogo(text: string): string | null {
   const t = text.toLowerCase()
   const map: Record<string, string> = {
@@ -109,7 +108,6 @@ function brandLogo(text: string): string | null {
   return null
 }
 
-// Detect brand logos in all pill/item/step text and return unique logos
 function detectBrands(texts: string[]): string[] {
   const seen: Record<string, boolean> = {}
   const logos: string[] = []
@@ -120,7 +118,6 @@ function detectBrands(texts: string[]): string[] {
   return logos.slice(0, 4)
 }
 
-// ─── Icon resolver (Lucide) ────────────────────────────────────
 function iconForItem(label: string) {
   const l = label.toLowerCase()
   if (l.includes('meta') || l.includes('ads') || l.includes('campaign'))       return Target
@@ -230,7 +227,6 @@ function SwipeArrow() {
   )
 }
 
-// Adexra logo lockup
 function AdexraLockup({ mini = false }: { mini?: boolean }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: mini ? 7 : 9 }}>
@@ -252,7 +248,6 @@ function AdexraLockup({ mini = false }: { mini?: boolean }) {
   )
 }
 
-// Noise texture overlay SVG
 function NoiseOverlay() {
   return (
     <div style={{
@@ -264,7 +259,6 @@ function NoiseOverlay() {
   )
 }
 
-// Minimal grid overlay
 function GridOverlay() {
   return (
     <div style={{
@@ -277,25 +271,12 @@ function GridOverlay() {
 }
 
 // ─── Decorative canvas per slide type ─────────────────────────
-function SlideCanvas({ type, stat }: { type: string; stat?: string | null }) {
+function SlideCanvas({ type }: { type: string }) {
   if (type === 'hero') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
       <GridOverlay />
       <NoiseOverlay />
-      {/* Accent glow — top right */}
       <div style={{ position: 'absolute', width: 380, height: 380, borderRadius: '50%', background: `radial-gradient(circle, rgba(51,98,255,0.22) 0%, transparent 70%)`, top: -160, right: -140 }} />
-      {/* Ghost stat watermark */}
-      {stat && (
-        <div style={{
-          position: 'absolute', right: -8, bottom: 52,
-          fontFamily: F_UNBOUNDED, fontWeight: 900, fontSize: 220, lineHeight: 1,
-          color: 'rgba(51,98,255,0.04)', letterSpacing: -14,
-          userSelect: 'none', pointerEvents: 'none',
-        }}>
-          {stat}
-        </div>
-      )}
-      {/* Corner accent dot */}
       <div style={{ position: 'absolute', top: 20, right: 24, width: 6, height: 6, borderRadius: '50%', background: ACCENT, boxShadow: `0 0 12px ${ACCENT}` }} />
     </div>
   )
@@ -304,7 +285,6 @@ function SlideCanvas({ type, stat }: { type: string; stat?: string | null }) {
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
       <NoiseOverlay />
       <div style={{ position: 'absolute', width: 300, height: 300, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,59,92,0.18) 0%, transparent 70%)', top: -80, left: -80 }} />
-      {/* Diagonal tension lines */}
       <svg width="420" height="525" style={{ position: 'absolute', inset: 0, opacity: 0.05 }}>
         <line x1="-60" y1="0" x2="260" y2="525" stroke={ERR} strokeWidth="1"/>
         <line x1="0"   y1="0" x2="320" y2="525" stroke={ERR} strokeWidth="0.6"/>
@@ -317,7 +297,6 @@ function SlideCanvas({ type, stat }: { type: string; stat?: string | null }) {
   if (type === 'solution') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
       <NoiseOverlay />
-      {/* Concentric rings */}
       <div style={{ position: 'absolute', width: 360, height: 360, borderRadius: '50%', border: '1px solid rgba(244,244,246,0.06)', top: -100, right: -100 }} />
       <div style={{ position: 'absolute', width: 220, height: 220, borderRadius: '50%', border: '1px solid rgba(244,244,246,0.04)', top: 20, right: 20 }} />
     </div>
@@ -350,11 +329,8 @@ function SlideCanvas({ type, stat }: { type: string; stat?: string | null }) {
   if (type === 'cta') return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
       <NoiseOverlay />
-      {/* Large accent glow */}
       <div style={{ position: 'absolute', width: 320, height: 320, background: `radial-gradient(circle, rgba(51,98,255,0.3) 0%, transparent 70%)`, top: -80, left: -60 }} />
-      {/* Grid lines */}
       <GridOverlay />
-      {/* Corner cross */}
       <svg style={{ position: 'absolute', top: 20, right: 20, opacity: 0.16 }} width="44" height="44" viewBox="0 0 44 44">
         <line x1="22" y1="2"  x2="22" y2="42" stroke="white" strokeWidth="0.8"/>
         <line x1="2"  y1="22" x2="42" y2="22" stroke="white" strokeWidth="0.8"/>
@@ -367,7 +343,6 @@ function SlideCanvas({ type, stat }: { type: string; stat?: string | null }) {
   return null
 }
 
-// ─── Content wrapper ──────────────────────────────────────────
 const contentEnd: React.CSSProperties = {
   position: 'relative', zIndex: 2,
   display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
@@ -378,17 +353,15 @@ const contentCenter: React.CSSProperties = {
   ...contentEnd, justifyContent: 'center',
 }
 
-// ─── Props ─────────────────────────────────────────────────────
 interface Props {
   slides: Slide[]
   heroBg?: string | null
   heroBgType?: 'image' | 'video'
-  extraImages?: (string | null)[]  // drive images for other slides
+  extraImages?: (string | null)[]
   onExport?: () => void
   topic?: string
 }
 
-// ─── Individual slide ──────────────────────────────────────────
 function SlideContent({
   slide, total, heroBg, heroBgType = 'image', extraImages = [], animKey,
 }: {
@@ -400,7 +373,6 @@ function SlideContent({
   const isVideo   = hasHeroBg && heroBgType === 'video'
   const bg        = SLIDE_BG[slide.type] ?? BG
 
-  // Solution slide gets a subtle portrait if available
   const solutionImg = slide.type === 'solution' && extraImages[0] ? extraImages[0] : null
 
   return (
@@ -417,14 +389,12 @@ function SlideContent({
         } : {}),
       }}
     >
-      {/* Video hero background */}
       {isVideo && (
         <video key={heroBg} src={heroBg!} autoPlay loop muted playsInline
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 0 }}
         />
       )}
 
-      {/* Hero bg overlays */}
       {hasHeroBg && (
         <>
           <div style={{
@@ -434,7 +404,6 @@ function SlideContent({
               `linear-gradient(135deg, rgba(51,98,255,0.16) 0%, transparent 50%)`,
             ].join(', '),
           }} />
-          {/* Bottom blur zone */}
           <div style={{
             position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%', zIndex: 2,
             backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
@@ -446,43 +415,25 @@ function SlideContent({
         </>
       )}
 
-      <SlideCanvas type={slide.type} stat={slide.stat ?? null} />
+      <SlideCanvas type={slide.type} />
 
       {/* ══════════════ HERO ══════════════ */}
       {slide.type === 'hero' && (
         <div key={animKey} className="slide-animate" style={{ ...contentEnd, zIndex: 3 }}>
-          {slide.stat && (
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4 }}>
-                <span style={{
-                  fontFamily: F_UNBOUNDED, fontWeight: 900, fontSize: 76,
-                  lineHeight: 1, color: FG, letterSpacing: -4,
-                }}>
-                  {slide.stat}
-                </span>
-              </div>
-              <MonoLabel color="rgba(244,244,246,0.38)">{slide.stat_label}</MonoLabel>
-              <div style={{ width: 28, height: 1.5, background: `linear-gradient(to right, ${ACCENT}, transparent)`, marginTop: 8 }} />
-            </div>
-          )}
-
-          {!slide.stat && (
-            <div style={{
-              display: 'inline-flex', alignItems: 'center', gap: 7,
-              background: ACCENT_S, border: `1px solid ${ACCENT_B}`,
-              borderRadius: 20, padding: '5px 11px', alignSelf: 'flex-start', marginBottom: 12,
-            }}>
-              <div style={{ width: 5, height: 5, borderRadius: '50%', background: ACCENT, boxShadow: `0 0 6px ${ACCENT}`, flexShrink: 0 }} />
-              <MonoLabel color={`rgba(139,159,255,0.9)`}>{slide.tag}</MonoLabel>
-            </div>
-          )}
-
-          {slide.stat && <Tag text={slide.tag} accent={`rgba(51,98,255,0.7)`} />}
+          
+          <div style={{
+            display: 'inline-flex', alignItems: 'center', gap: 7,
+            background: ACCENT_S, border: `1px solid ${ACCENT_B}`,
+            borderRadius: 20, padding: '5px 11px', alignSelf: 'flex-start', marginBottom: 12,
+          }}>
+            <div style={{ width: 5, height: 5, borderRadius: '50%', background: ACCENT, boxShadow: `0 0 6px ${ACCENT}`, flexShrink: 0 }} />
+            <MonoLabel color={`rgba(139,159,255,0.9)`}>{slide.tag}</MonoLabel>
+          </div>
 
           <h2 style={{
-            fontFamily: F_UNBOUNDED, fontWeight: 700, fontSize: 25,
+            fontFamily: F_UNBOUNDED, fontWeight: 700, fontSize: 28,
             color: FG, lineHeight: 1.1, letterSpacing: '-0.6px',
-            marginBottom: 9, whiteSpace: 'pre-line',
+            marginBottom: 12, whiteSpace: 'pre-line',
             textShadow: '0 2px 28px rgba(1,2,14,0.8)',
           }}>
             {slide.heading}
@@ -490,14 +441,13 @@ function SlideContent({
 
           {slide.body && (
             <p style={{
-              fontFamily: F_DM, fontSize: 12, fontWeight: 300,
-              color: 'rgba(244,244,246,0.45)', lineHeight: 1.7, marginBottom: 18,
+              fontFamily: F_DM, fontSize: 13, fontWeight: 300,
+              color: 'rgba(244,244,246,0.55)', lineHeight: 1.7, marginBottom: 24,
             }}>
               {slide.body}
             </p>
           )}
 
-          {/* Bottom lockup: author + website tag */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <AdexraLockup />
             <div style={{
@@ -531,7 +481,6 @@ function SlideContent({
             </p>
           )}
 
-          {/* Brand logos if any detected */}
           {(() => {
             const allText = [...(slide.pills ?? []), slide.body ?? '', slide.heading ?? '']
             const logos = detectBrands(allText)
@@ -555,7 +504,6 @@ function SlideContent({
             )
           })()}
 
-          {/* Strikethrough pills */}
           {slide.pills && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 6px' }}>
               {slide.pills.map((p, i) => (
@@ -581,7 +529,6 @@ function SlideContent({
       {/* ══════════════ SOLUTION ══════════════ */}
       {slide.type === 'solution' && (
         <div key={animKey} className="slide-animate" style={contentCenter}>
-          {/* Optional portrait photo — top right bleed */}
           {solutionImg && (
             <div style={{
               position: 'absolute', top: 0, right: 0,
@@ -626,7 +573,7 @@ function SlideContent({
                 position: 'absolute', top: -4, left: 12,
                 fontFamily: F_INSTRUMENT, fontStyle: 'italic',
                 fontSize: 34, color: 'rgba(139,159,255,0.18)', lineHeight: 1,
-              }}>&ldquo;</div>
+              }}>“</div>
               <p style={{
                 fontFamily: F_INSTRUMENT, fontStyle: 'italic',
                 fontSize: 13.5, color: 'rgba(244,244,246,0.88)',
@@ -769,7 +716,6 @@ function SlideContent({
                 marginBottom: 8, padding: '10px 12px',
                 borderRadius: 12, ...glass,
               }}>
-                {/* Step number */}
                 <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
                   <span style={{
                     fontFamily: 'ui-monospace, Menlo, monospace',
@@ -799,7 +745,6 @@ function SlideContent({
       {/* ══════════════ CTA ══════════════ */}
       {slide.type === 'cta' && (
         <div key={animKey} className="slide-animate" style={contentCenter}>
-          {/* Author row */}
           <div style={{ marginBottom: 26 }}>
             <AdexraLockup />
           </div>
@@ -823,13 +768,12 @@ function SlideContent({
 
           <div style={{ width: '100%', height: 1, background: 'linear-gradient(to right, transparent, rgba(244,244,246,0.08), transparent)', marginBottom: 16 }} />
 
-          {/* Social proof card */}
           <div style={{ ...glassBright, padding: '12px 14px', marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
               <div style={{
                 width: 22, height: 22, borderRadius: 6,
                 background: ACCENT_S, border: `1px solid ${ACCENT_B}`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                display: 'flex', alignItems: 'center', justify-content: 'center', flexShrink: 0,
               }}>
                 <Calendar size={11} color={`rgba(139,159,255,0.9)`} strokeWidth={2} />
               </div>
@@ -839,7 +783,7 @@ function SlideContent({
               <div style={{
                 width: 22, height: 22, borderRadius: 6,
                 background: 'rgba(0,214,143,0.1)', border: '1px solid rgba(0,214,143,0.2)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                display: 'flex', alignItems: 'center', justify-content: 'center', flexShrink: 0,
               }}>
                 <Check size={11} color={GREEN} strokeWidth={2.5} />
               </div>
@@ -847,7 +791,6 @@ function SlideContent({
             </div>
           </div>
 
-          {/* CTA buttons */}
           <div style={{ display: 'flex', gap: 8 }}>
             <div style={{
               flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -881,7 +824,6 @@ function SlideContent({
   )
 }
 
-// ─── Main component ────────────────────────────────────────────
 export default function CarouselPreview({ slides, heroBg, heroBgType = 'image', extraImages = [], onExport, topic }: Props) {
   const [current, setCurrent]   = useState(0)
   const [animKey, setAnimKey]   = useState(0)
@@ -925,7 +867,6 @@ export default function CarouselPreview({ slides, heroBg, heroBgType = 'image', 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      {/* Carousel frame */}
       <div
         style={{
           width: 420, borderRadius: 20, overflow: 'hidden',
@@ -941,7 +882,7 @@ export default function CarouselPreview({ slides, heroBg, heroBgType = 'image', 
           ref={trackRef}
           style={{ display: 'flex', width: `${slides.length * 420}px`, willChange: 'transform' }}
         >
-          {slides.map((slide, i) => (
+          {slides.map((slide) => (
             <SlideContent
               key={slide.index}
               slide={slide}
@@ -955,7 +896,6 @@ export default function CarouselPreview({ slides, heroBg, heroBgType = 'image', 
         </div>
       </div>
 
-      {/* Dot indicators */}
       <div style={{ display: 'flex', gap: 5, marginTop: 14, marginBottom: 12 }}>
         {slides.map((_, i) => (
           <div
@@ -971,7 +911,6 @@ export default function CarouselPreview({ slides, heroBg, heroBgType = 'image', 
         ))}
       </div>
 
-      {/* Nav controls */}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button
           onClick={() => goTo(current - 1)}

@@ -143,14 +143,33 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'caption is required' }, { status: 400 })
     }
 
-    const accountId = process.env.INSTAGRAM_ACCOUNT_ID!
-    const token     = await getValidAccessToken()
+    const accountId = process.env.INSTAGRAM_ACCOUNT_ID
+    if (!accountId) {
+      return NextResponse.json(
+        { error: 'INSTAGRAM_ACCOUNT_ID is not set. Add it in Vercel environment variables.' },
+        { status: 500 }
+      )
+    }
+    const token = await getValidAccessToken()
 
-    // 1. Create individual image containers
+    // Verify all image URLs are reachable before handing to Instagram
+    console.log(`[instagram] verifying ${imageUrls.length} image URLs…`)
+    console.log('[instagram] URLs:', imageUrls)
+    await Promise.all(imageUrls.map(async (url, i) => {
+      const r = await fetch(url, { method: 'HEAD' })
+      if (!r.ok) throw new Error(`Image ${i} URL not accessible (${r.status}): ${url}`)
+    }))
+
+    // Small delay to ensure Supabase CDN has propagated the uploads
+    await new Promise(r => setTimeout(r, 2000))
+
+    // 1. Create individual image containers (sequentially to avoid rate limits)
     console.log(`[instagram] creating ${imageUrls.length} image containers…`)
-    const childIds = await Promise.all(
-      imageUrls.map(url => createImageContainer(url, accountId, token, true))
-    )
+    const childIds: string[] = []
+    for (const url of imageUrls) {
+      const id = await createImageContainer(url, accountId, token, true)
+      childIds.push(id)
+    }
 
     // 2. Wait for all image containers to finish processing
     console.log('[instagram] waiting for image containers to process…')

@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     const urls: string[] = []
 
     for (let i = 0; i < images.length; i++) {
-      const base64 = images[i].replace(/^data:image\/png;base64,/, '')
+      const base64 = images[i].replace(/^data:image\/\w+;base64,/, '')
       const buffer = Buffer.from(base64, 'base64')
       const path   = `${carouselId}/slide-${i}.jpg`
 
@@ -38,13 +38,15 @@ export async function POST(req: NextRequest) {
 
       try {
         const sharp = (await import('sharp')).default
+        const meta = await sharp(buffer).metadata()
+        console.log(`[export-slides] slide ${i} input size: ${meta.width}×${meta.height}`)
         uploadBuffer = await sharp(buffer)
+          .resize(1080, 1350, { fit: 'fill' })  // force exact 1080×1350, no crop
           .jpeg({ quality: 92 })
-          .resize(1080, 1350, { fit: 'cover' })
           .toBuffer() as Buffer
+        console.log(`[export-slides] slide ${i} output: 1080×1350 JPEG`)
       } catch {
-        // sharp not installed — upload PNG and warn
-        console.warn('sharp not available — uploading PNG. Instagram may reject non-JPEG images.')
+        console.warn('sharp not available — uploading as-is.')
         contentType = 'image/png'
       }
 
