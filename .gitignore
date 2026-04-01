@@ -1,5 +1,6 @@
 .env.local
 .env*.local
+.claude/
 .next/
 node_modules/
 assets/logo_b64.txt
